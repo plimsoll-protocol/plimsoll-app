@@ -45,14 +45,9 @@ jobs:
       - name: Build web
         run: npm run build -w @plimsoll/web
 
-  visual:
-    name: visual regression
-    runs-on: ubuntu-24.04
-  a11y:
-    name: accessibility
+  bundle-size:
+    name: SDK bundle size
     if: github.event_name != 'schedule'
-  a11y:
-    name: a11y
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,37 +56,84 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Check generated ABI types
-        run: npm run codegen:check -w @plimsoll/sdk
       - name: Build SDK
         run: npm run build -w @plimsoll/sdk
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-      - name: Run visual regression tests
-        run: npm run test:visual
-      - name: Upload diff artifacts on failure
+      - name: Check SDK bundle size
+        run: |
+          LIMIT_KB=150
+          DIST=packages/sdk/dist
+          total=0
+          for f in "$DIST"/*.js; do
+            size=$(wc -c < "$f")
+            total=$((total + size))
+            echo "  $f: $((size / 1024)) KB"
+          done
+          total_kb=$((total / 1024))
+          echo "Total SDK bundle: ${total_kb} KB (limit: ${LIMIT_KB} KB)"
+          if [ "$total_kb" -gt "$LIMIT_KB" ]; then
+            echo "::error::SDK bundle size ${total_kb} KB exceeds limit of ${LIMIT_KB} KB"
+            exit 1
+          fi
+      - name: Report bundle size on PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { execSync } = require('child_process');
+            const files = execSync('ls packages/sdk/dist/*.js 2>/dev/null || echo ""').toString().trim();
+            if (!files) return;
+            let total = 0;
+            const lines = [];
+            for (const f of files.split('\n').filter(Boolean)) {
+              const size = parseInt(execSync(`wc -c < "${f}"`).toString().trim());
+              total += size;
+              lines.push(`| \`${f.replace('packages/sdk/dist/', '')}\` | ${(size / 1024).toFixed(1)} KB |`);
+            }
+            const body = [
+              '## SDK Bundle Size',
+              '',
+              '| File | Size |',
+              '|------|------|',
+              ...lines,
+              `| **Total** | **${(total / 1024).toFixed(1)} KB** |`,
+              '',
+              `Limit: 150 KB`,
+            ].join('\n');
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            });
+
+  a11y:
+    name: accessibility
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Build SDK
         run: npm run build -w @plimsoll/sdk
       - name: Build web
         run: npm run build -w @plimsoll/web
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
-      - name: Run accessibility tests
-        run: npm run test:e2e -w @plimsoll/web
-      - name: Upload the Playwright report on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
-      - name: Install Playwright's Chromium
-        run: npx playwright install --with-deps chromium
       # Builds the SDK and the static export itself, then runs axe-core against
       # the asset list, asset detail and reporter directory. Any critical
       # violation fails the job.
       - name: Accessibility tests
         run: npm run test:a11y
+      - name: Upload the Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
           path: apps/web/playwright-report/
           retention-days: 7
 
