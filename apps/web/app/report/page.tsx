@@ -148,6 +148,7 @@ export default function ReportPage() {
 
   const confirmSign = async () => {
     if (!address || !tier || amountCheck.kind !== "valid" || preview?.warning) return;
+    if (!docUriCheck || !docUriCheck.valid) return;
     setModalOpen(false);
     // Set once the wallet signs, so a failure after that point can take the
     // optimistic row back off the asset page.
@@ -494,6 +495,12 @@ export default function ReportPage() {
       <ReportForm />
     </>
   );
+}
+
+function noSupplyNote(asset: { code?: string } | null | undefined): string {
+  return asset?.code
+    ? `No on-chain supply found for ${asset.code}. The reserve amount cannot be validated against supply until supply is posted.`
+    : "No on-chain supply found for this asset. The reserve amount cannot be validated against supply until supply is posted.";
 }
 
 function FormSkeleton() {

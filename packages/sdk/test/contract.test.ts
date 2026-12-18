@@ -213,7 +213,7 @@ describe("PlimsollContracts writes", () => {
     );
 
     const asOf = 1_700_000_000n;
-    const out = await client.prepareDisputeReport(source, sac, asOf);
+    const out = await client.prepareDisputeReportByTimestamp(source, sac, asOf);
     const tx = TransactionBuilder.fromXDR(out, config.networkPassphrase) as Transaction;
     const call = invocationOf(out);
     expect(tx.source).toBe(source);
@@ -417,7 +417,7 @@ describe("estimateFee", () => {
   });
 
   it("works with top-level estimateFee function", async () => {
-    const server = new rpc.Server("http://127.0.0.1:9");
+    const server = new rpc.Server("http://127.0.0.1:9", { allowHttp: true });
     vi.spyOn(server, "simulateTransaction").mockResolvedValue({
       ...simSuccess(),
       minResourceFee: "250",
@@ -426,6 +426,9 @@ describe("estimateFee", () => {
     const op = client.ledger.call("get_asset", nativeToScVal(sac, { type: "address" }));
     const fee = await estimateFee(op, server, config.networkPassphrase);
     expect(fee).toBe(250);
+  });
+});
+
 describe("getAssetMetadata", () => {
   const pusd = TESTNET.assets.PUSD!;
   const metaScVal = (fields: Record<string, string>) =>
