@@ -31,10 +31,7 @@ function recordCall(result: SdkCallResult): void {
   }
 }
 
-export function trackSdkCalls<T extends object>(
-  client: T,
-  clientName: SdkCallResult["client"],
-): T {
+export function trackSdkCalls<T extends object>(client: T, clientName: SdkCallResult["client"]): T {
   if (process.env.NODE_ENV !== "development") return client;
 
   return new Proxy(client, {
@@ -73,10 +70,7 @@ export function trackSdkCalls<T extends object>(
   });
 }
 
-export function exposePlimsollDebug(
-  sdk: PlimsollDebugObject["sdk"],
-  config: AppConfig,
-): void {
+export function exposePlimsollDebug(sdk: PlimsollDebugObject["sdk"], config: AppConfig): void {
   if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
     window.__plimsoll__ = { sdk, config, lastResponse: null };
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Tier, bpsToPercent, formatUnits, shortAddress, tierLabel } from "@plimsoll/sdk";
+import { Tier, bpsToPercent, formatUnits, tierLabel } from "@plimsoll/sdk";
 
 export interface DisputedReportDetails {
   reporter: string;
@@ -90,14 +90,24 @@ export function DisputeConfirmModal({
           <dl style={{ margin: 0, display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
               <dt style={{ color: "var(--ink-2)" }}>Reporter</dt>
-              <dd style={{ margin: 0, textAlign: "right" }} className="mono" data-testid="dispute-reporter">
+              <dd
+                style={{ margin: 0, textAlign: "right" }}
+                className="mono"
+                data-testid="dispute-reporter"
+              >
                 {report.reporterName ? (
                   <div>
                     <div>{report.reporterName}</div>
-                    <div className="sub">{report.reporter.length > 12 ? `${report.reporter.slice(0, 6)}…${report.reporter.slice(-5)}` : report.reporter}</div>
+                    <div className="sub">
+                      {report.reporter.length > 12
+                        ? `${report.reporter.slice(0, 6)}…${report.reporter.slice(-5)}`
+                        : report.reporter}
+                    </div>
                   </div>
+                ) : report.reporter.length > 12 ? (
+                  `${report.reporter.slice(0, 6)}…${report.reporter.slice(-5)}`
                 ) : (
-                  report.reporter.length > 12 ? `${report.reporter.slice(0, 6)}…${report.reporter.slice(-5)}` : report.reporter
+                  report.reporter
                 )}
               </dd>
             </div>
@@ -138,9 +148,7 @@ export function DisputeConfirmModal({
           </div>
         ) : null}
 
-        <div
-          style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 16 }}
-        >
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginTop: 16 }}>
           <button
             type="button"
             className="secondary"

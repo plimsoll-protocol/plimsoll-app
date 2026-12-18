@@ -32,7 +32,10 @@ describe("loadIndexerStatus", () => {
 
   it("returns ok state when indexer is healthy and caught up", async () => {
     const fetchFn = vi.fn(async () => json({ status: "ok", ingested_to_ledger: 100 }));
-    const client = new IndexerClient("https://indexer.example.com", fetchFn as unknown as typeof fetch);
+    const client = new IndexerClient(
+      "https://indexer.example.com",
+      fetchFn as unknown as typeof fetch,
+    );
 
     const status = await loadIndexerStatus(client);
     expect(status).toMatchObject({
@@ -50,7 +53,10 @@ describe("loadIndexerStatus", () => {
         lag_seconds: 300,
       }),
     );
-    const client = new IndexerClient("https://indexer.example.com", fetchFn as unknown as typeof fetch);
+    const client = new IndexerClient(
+      "https://indexer.example.com",
+      fetchFn as unknown as typeof fetch,
+    );
 
     const status = await loadIndexerStatus(client);
     expect(status).toMatchObject({
@@ -68,7 +74,10 @@ describe("loadIndexerStatus", () => {
         last_event_at: lastEventAt,
       }),
     );
-    const client = new IndexerClient("https://indexer.example.com", fetchFn as unknown as typeof fetch);
+    const client = new IndexerClient(
+      "https://indexer.example.com",
+      fetchFn as unknown as typeof fetch,
+    );
 
     const status = await loadIndexerStatus(client, nowSecs);
     expect(status).toMatchObject({
@@ -79,7 +88,10 @@ describe("loadIndexerStatus", () => {
 
   it("returns unreachable state when health request fails or times out", async () => {
     const fetchFn = vi.fn(async () => json({ error: "server error" }, 503));
-    const client = new IndexerClient("https://indexer.example.com", fetchFn as unknown as typeof fetch);
+    const client = new IndexerClient(
+      "https://indexer.example.com",
+      fetchFn as unknown as typeof fetch,
+    );
 
     const status = await loadIndexerStatus(client);
     expect(status).toEqual({ state: "unreachable" });
@@ -89,7 +101,10 @@ describe("loadIndexerStatus", () => {
     const fetchFn = vi.fn(async () => {
       throw new Error("Network offline");
     });
-    const client = new IndexerClient("https://indexer.example.com", fetchFn as unknown as typeof fetch);
+    const client = new IndexerClient(
+      "https://indexer.example.com",
+      fetchFn as unknown as typeof fetch,
+    );
 
     const status = await loadIndexerStatus(client);
     expect(status).toEqual({ state: "unreachable" });
@@ -102,7 +117,7 @@ describe("Footer indexer status indicator", () => {
     const html = renderToStaticMarkup(createElement(Footer, { status }));
 
     expect(html).toContain("indexer-status");
-    expect(html).toContain("data-status=\"ok\"");
+    expect(html).toContain('data-status="ok"');
     expect(html).toContain("status-dot-ok");
     expect(html).toContain("Indexer: healthy");
   });
@@ -115,7 +130,7 @@ describe("Footer indexer status indicator", () => {
     };
     const html = renderToStaticMarkup(createElement(Footer, { status }));
 
-    expect(html).toContain("data-status=\"lagging\"");
+    expect(html).toContain('data-status="lagging"');
     expect(html).toContain("status-dot-lagging");
     expect(html).toContain("Indexer: lagging (last event 5 minutes ago)");
   });
@@ -124,7 +139,7 @@ describe("Footer indexer status indicator", () => {
     const status: IndexerStatus = { state: "unreachable" };
     const html = renderToStaticMarkup(createElement(Footer, { status }));
 
-    expect(html).toContain("data-status=\"unreachable\"");
+    expect(html).toContain('data-status="unreachable"');
     expect(html).toContain("status-dot-unreachable");
     expect(html).toContain("Indexer: unreachable");
   });
@@ -147,6 +162,8 @@ describe("Dashboard chain fallback notice", () => {
 
     expect(html).toContain("notice-warn");
     expect(html).toContain("Reading directly from on-chain storage on testnet");
-    expect(html).toContain("This fallback list may not include every listed asset (may be incomplete)");
+    expect(html).toContain(
+      "This fallback list may not include every listed asset (may be incomplete)",
+    );
   });
 });

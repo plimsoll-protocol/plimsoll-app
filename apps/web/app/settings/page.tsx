@@ -7,6 +7,7 @@ import type { IndexerWebhook } from "@plimsoll/sdk";
 import { indexer, loadAssets, type AssetView } from "@/lib/data";
 import { RefreshControls } from "@/components/RefreshControls";
 import { useRefreshIntervalSetting } from "@/lib/refresh-interval";
+import { buttonLabel, noticeFor, runWebhookTest, type WebhookTestState } from "@/lib/webhook-test";
 
 const INDEXER_WEBHOOK_DOCS =
   "https://plimsoll-protocol.gitbook.io/plimsoll-protocol-docs/indexer/webhooks";
@@ -66,6 +67,8 @@ export default function SettingsPage() {
   const [thresholdError, setThresholdError] = useState<string | null>(null);
   const [submitState, setSubmitState] = useState<SubmitState>({ kind: "idle" });
   const [webhooks, setWebhooks] = useState<IndexerWebhook[] | null>(null);
+  // Where each webhook's "Send test payload" stands, keyed by webhook id.
+  const [tests, setTests] = useState<Record<string, WebhookTestState>>({});
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
 
   const indexerAvailable = indexer !== null;

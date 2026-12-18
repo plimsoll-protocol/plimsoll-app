@@ -9,6 +9,7 @@ import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from "@/lib/data";
 import { isReporterRole } from "@/lib/reporters";
 import { paginate, reporterFromSearch } from "@/lib/reporter-profile";
+import { logger } from "@/lib/logger";
 
 export default function ReporterPage() {
   return (
@@ -67,7 +68,7 @@ function ReporterProfile({ address }: { address: string }) {
         if (!cancelled) setEntry(list?.find((r) => r.address === address) ?? null);
       })
       .catch((err: unknown) => {
-        console.warn("Could not load the reporter registry", err);
+        logger.warn("Could not load the reporter registry", err);
         if (!cancelled) setEntry(null);
       });
     loadReporterAssets(address)

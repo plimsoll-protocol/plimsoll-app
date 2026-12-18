@@ -19,11 +19,7 @@ export const DOC_URI_MAX_BYTES = 256;
 
 export type DocUriScheme = (typeof DOC_URI_SCHEMES)[number];
 
-export type DocUriErrorCode =
-  | "empty"
-  | "too_long"
-  | "unsupported_scheme"
-  | "missing_target";
+export type DocUriErrorCode = "empty" | "too_long" | "unsupported_scheme" | "missing_target";
 
 /** The result of checking a document URI. Never a bare boolean. */
 export type ValidationResult =

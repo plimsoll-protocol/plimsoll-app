@@ -317,9 +317,7 @@ function Dashboard() {
       </div>
 
       {filtered && filtered.length === 0 && debouncedQuery.trim() ? (
-        <p className="notice notice-info mt">
-          No assets match &ldquo;{debouncedQuery}&rdquo;.
-        </p>
+        <p className="notice notice-info mt">No assets match &ldquo;{debouncedQuery}&rdquo;.</p>
       ) : null}
 
       {assets && filtered!.length === 0 && !debouncedQuery.trim() ? (

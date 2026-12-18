@@ -11,15 +11,11 @@ describe("assetDetailHref", () => {
   });
 
   it("prepends the base path when configured", () => {
-    expect(assetDetailHref("CABC123", "/plimsoll-app")).toBe(
-      "/plimsoll-app/asset/?sac=CABC123",
-    );
+    expect(assetDetailHref("CABC123", "/plimsoll-app")).toBe("/plimsoll-app/asset/?sac=CABC123");
   });
 
   it("strips a trailing slash from the base path", () => {
-    expect(assetDetailHref("CABC123", "/plimsoll-app/")).toBe(
-      "/plimsoll-app/asset/?sac=CABC123",
-    );
+    expect(assetDetailHref("CABC123", "/plimsoll-app/")).toBe("/plimsoll-app/asset/?sac=CABC123");
   });
 
   it("percent-encodes special characters in the SAC", () => {
@@ -41,7 +37,7 @@ function makeHead() {
         appended.push(el);
       },
     } as unknown as Document["head"],
-    createElement(_tag: string) {
+    createElement() {
       return {} as HTMLLinkElement;
     },
     querySelector(sel: string) {
@@ -58,8 +54,16 @@ describe("injectPrefetchLinks", () => {
     const { appended, doc } = makeHead();
     injectPrefetchLinks(["CABC", "CDEF"], doc);
     expect(appended).toHaveLength(2);
-    expect(appended[0]).toMatchObject({ rel: "prefetch", as: "document", href: "/asset/?sac=CABC" });
-    expect(appended[1]).toMatchObject({ rel: "prefetch", as: "document", href: "/asset/?sac=CDEF" });
+    expect(appended[0]).toMatchObject({
+      rel: "prefetch",
+      as: "document",
+      href: "/asset/?sac=CABC",
+    });
+    expect(appended[1]).toMatchObject({
+      rel: "prefetch",
+      as: "document",
+      href: "/asset/?sac=CDEF",
+    });
   });
 
   it("caps injection at PREFETCH_LIMIT", () => {

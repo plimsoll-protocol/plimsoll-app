@@ -78,8 +78,7 @@ function ShareContent() {
   if (asset === null) {
     return (
       <p className="notice notice-info">
-        This asset is not listed on the coverage ledger.{" "}
-        <Link href="/">View all assets</Link>.
+        This asset is not listed on the coverage ledger. <Link href="/">View all assets</Link>.
       </p>
     );
   }
@@ -180,8 +179,7 @@ function ShareContent() {
 
       <p className="sub mt" style={{ fontSize: "0.82rem" }}>
         Snapshot loaded at {new Date(now * 1000).toUTCString()}. Data from the Plimsoll coverage
-        ledger on Stellar.{" "}
-        <Link href="/">Learn more</Link>.
+        ledger on Stellar. <Link href="/">Learn more</Link>.
       </p>
     </>
   );

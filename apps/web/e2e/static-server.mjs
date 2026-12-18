@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 // A dependency-free static file server for the exported site, used by the
 // Playwright webServer. Mirrors the trailingSlash export layout: /asset/ maps
 // to out/asset/index.html.

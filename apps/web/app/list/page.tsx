@@ -245,10 +245,10 @@ export const ERRORS: Record<number, string> = {
 };
 
 export function friendly(e: unknown, fallback: string): string {
-  const code =
-    e instanceof ContractCallError
-      ? e.code
-      : parseContractErrorCode(fallback);
-  return (code !== undefined && ERRORS[code]) || (code !== undefined && describeError(code, "ledger")) || fallback;
+  const code = e instanceof ContractCallError ? e.code : parseContractErrorCode(fallback);
+  return (
+    (code !== undefined && ERRORS[code]) ||
+    (code !== undefined && describeError(code, "ledger")) ||
+    fallback
+  );
 }
-

@@ -90,11 +90,7 @@ export function ThemeToggle() {
   };
 
   return (
-    <div
-      className="theme-toggle"
-      role="radiogroup"
-      aria-label="Theme preference"
-    >
+    <div className="theme-toggle" role="radiogroup" aria-label="Theme preference">
       {THEME_OPTIONS.map((opt, i) => {
         const Icon = opt.icon;
         const isSelected = theme === opt.id;

@@ -95,7 +95,8 @@ async function loadKit(): Promise<{ kit: Kit; options: WalletOption[] }> {
 
   if (ledgerResult) {
     try {
-      const LedgerModule = (ledgerResult as { LedgerModule: new () => ModuleInterface }).LedgerModule;
+      const LedgerModule = (ledgerResult as { LedgerModule: new () => ModuleInterface })
+        .LedgerModule;
       definitions.push({
         name: "Ledger",
         hint: "Hardware wallet via USB/HID",
