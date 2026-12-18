@@ -30,6 +30,7 @@ import {
   Skeleton,
   Stat,
   StatusPill,
+  TierLegend,
   TierPill,
   copyToClipboard,
   nowSecs,
@@ -526,6 +527,8 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
           </tbody>
         </table>
       </div>
+
+      <TierLegend />
 
       {disputeNotice ? (
         <p className="notice notice-ok mt" role="status">

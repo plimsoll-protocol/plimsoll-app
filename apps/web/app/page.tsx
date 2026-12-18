@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AssetCard } from "@/components/AssetCard";
-import { CoverageLegend, Skeleton, nowSecs } from "@/components/ui";
+import { CoverageLegend, Skeleton, TierLegend, nowSecs } from "@/components/ui";
 import { RefreshControls } from "@/components/RefreshControls";
 import {
   MAX_COMPARE,
@@ -213,6 +213,7 @@ function Dashboard() {
       </section>
 
       <CoverageLegend />
+      <TierLegend />
 
       <div className="spread mt">
         <h2 style={{ margin: 0 }}>Listed assets</h2>

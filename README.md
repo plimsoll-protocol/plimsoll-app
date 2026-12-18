@@ -49,7 +49,7 @@ Because it is a static export, it runs on any static host.
 
 | Route | What it does |
 | --- | --- |
-| `/` | Every listed asset with its coverage ratio, signer tier and report age |
+| `/` | Every listed asset with its coverage ratio, signer tier and report age, plus plain-language status and tier legends |
 | `/asset/?sac=…` | Reports per tier, supply breakdown, stellar.toml data, and three in-browser checks: live `coverage` call, document hash, breakdown hash |
 | `/badge/?sac=…` | Compact reserve-coverage badge for embedding in an iframe |
 | `/report/` | Connect a Stellar wallet (Freighter, xBull, Albedo, Lobstr or Hana), hash a document locally, sign and post a reserve report. Shows the tier you will get before you sign. |

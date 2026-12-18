@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_MAX_AGE_SECONDS,
@@ -248,23 +249,68 @@ const TIER_CLASS: Record<Tier, string> = {
   3: "pill-tier-3",
 };
 
-const TIER_TOOLTIP: Record<Tier, string> = {
-  [Tier.AuditorSigned]:
-    "Tier 3 — Auditor-signed: reserves independently verified by a registered auditor",
-  [Tier.IssuerSigned]: "Tier 2 — Issuer-signed: reserves attested directly by the asset issuer",
-  [Tier.Transcribed]:
-    "Tier 1 — Transcribed: reserves copied from a public source by a registered transcriber",
-};
+/**
+ * Plain-language meaning of each reserve report tier, strongest first.
+ * Used by the tier legend and as the accessible description of TierPill.
+ */
+export function tierExplanation(tier: Tier): string {
+  switch (tier) {
+    case Tier.AuditorSigned:
+      return "Tier 3 — Auditor-signed: a registered auditor checked the reserve figure against source documents. This is the strongest evidence.";
+    case Tier.IssuerSigned:
+      return "Tier 2 — Issuer-signed: the asset issuer signed the reserve figure. It is the issuer's own claim, not an independent check.";
+    case Tier.Transcribed:
+      return "Tier 1 — Transcribed: a registered transcriber copied the reserve figure from a public source. Treat it as a starting point and check the source document.";
+    default:
+      return "Tier unknown: Plimsoll cannot tell who signed this reserve figure.";
+  }
+}
+
+/** Tiers from strongest to weakest, as the legend lists them. */
+const TIERS_BY_STRENGTH: readonly Tier[] = [
+  Tier.AuditorSigned,
+  Tier.IssuerSigned,
+  Tier.Transcribed,
+];
 
 export function TierPill({ tier }: { tier: Tier }) {
+  const description = tierExplanation(tier);
   return (
     <span
       className={`pill pill-tier ${TIER_CLASS[tier] ?? ""}`}
-      title={TIER_TOOLTIP[tier]}
-      aria-label={TIER_TOOLTIP[tier]}
+      title={description}
+      aria-label={description}
     >
       {tierLabel(tier)}
     </span>
+  );
+}
+
+/**
+ * Explains what each signer tier means in plain language, strongest first.
+ * The legend shows the tier label beside its explanation so readers can match
+ * it to the TierPill on asset cards and report rows.
+ */
+export function TierLegend() {
+  return (
+    <section className="card mt" aria-labelledby="tier-legend-heading">
+      <h2 id="tier-legend-heading" style={{ marginTop: 0 }}>
+        What the tiers mean
+      </h2>
+      <ul className="tier-legend">
+        {TIERS_BY_STRENGTH.map((tier) => (
+          <li key={tier}>
+            <span className={`pill pill-tier ${TIER_CLASS[tier] ?? ""}`}>{tierLabel(tier)}</span>
+            <span>{tierExplanation(tier)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="sub" style={{ margin: 0 }}>
+        A higher tier is stronger evidence. When a contract checks coverage, it ignores reports
+        below the minimum tier it asks for.{" "}
+        <Link href="/integrate/">See how to set a minimum tier</Link>.
+      </p>
+    </section>
   );
 }
 

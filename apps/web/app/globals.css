@@ -756,19 +756,22 @@ main {
 .status-detail p {
   margin: 0 0 6px;
 }
-.status-legend {
+.status-legend,
+.tier-legend {
   display: grid;
   gap: 10px;
   list-style: none;
   margin: 0 0 12px;
   padding: 0;
 }
-.status-legend li {
+.status-legend li,
+.tier-legend li {
   display: flex;
   align-items: baseline;
   gap: 10px;
 }
-.status-legend .pill {
+.status-legend .pill,
+.tier-legend .pill {
   flex: none;
 }
 .pill-pending {
