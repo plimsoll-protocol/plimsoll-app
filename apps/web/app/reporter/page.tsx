@@ -9,6 +9,8 @@ import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from "@/lib/data";
 import { isReporterRole } from "@/lib/reporters";
 import { paginate, reporterFromSearch } from "@/lib/reporter-profile";
+import { DecayChart, type DecayPoint } from "@/components/DecayChart";
+import { AnchorDisplay } from "@/components/AnchorDisplay";
 
 export default function ReporterPage() {
   return (
@@ -118,11 +120,33 @@ function ReporterProfile({ address }: { address: string }) {
           View on Stellar Expert
         </a>
       </p>
+      <AnchorDisplay name={entry?.name} />
       {entry === null && !noIndexer ? (
         <p className="notice notice-info mt">
           This address is not an active entry in the reporter registry on {config.networkName}. It
           may have been removed, or it may be an issuer signing its own reports.
         </p>
+      ) : null}
+
+      {data && data.assets.length > 0 ? (
+        <section className="mt" aria-labelledby="decay-h">
+          <h2 id="decay-h">Score decay since last report</h2>
+          <p className="sub">
+            How long ago this reporter last posted for each asset. A tall bar means the report is
+            ageing without an update.
+          </p>
+          <DecayChart
+            now={now}
+            points={data.assets.map(
+              (a): DecayPoint => ({
+                sac: a.sac,
+                code: a.code ?? null,
+                bps: a.bps ?? null,
+                latestPostedAt: a.latestPostedAt,
+              }),
+            )}
+          />
+        </section>
       ) : null}
 
       <section className="mt" aria-labelledby="assets-h">
