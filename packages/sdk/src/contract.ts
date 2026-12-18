@@ -455,7 +455,7 @@ export class PlimsollContracts extends ContractClient {
   // -- writes: return prepared, unsigned transaction XDR --
 
   /** Dispute the report identified by SAC and its Unix timestamp in seconds. */
-  async prepareDisputeReport(
+  async prepareDisputeReportByTimestamp(
     watcher: string,
     sac: string,
     asOf: number | bigint,
