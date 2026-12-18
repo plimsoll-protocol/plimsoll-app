@@ -42,13 +42,11 @@ import {
 import { LiveUpdates } from "@/components/LiveUpdates";
 import { assetFromSearch } from "@/lib/asset-query";
 import { AssetTitleManager, formatAssetTitle } from "@/lib/asset-title";
-import { config, explorer } from "@/lib/config";
+import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { connectWallet, connectedWalletAddress, signXdr } from "@/lib/wallet";
 import { reporterHref } from "@/lib/reporter-profile";
-import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { embedCode } from "@/lib/badge";
 import { RECONCILE_DOCS, reconcileSummary, reconcileTime } from "@/lib/reconcile";
-import { connectWallet, signXdr } from "@/lib/wallet";
 import { setLastAsset } from "@/lib/session";
 import {
   contracts,
@@ -59,7 +57,7 @@ import {
   type Origin,
   type ReportView,
 } from "@/lib/data";
-import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
+import { useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { RefreshControls } from "@/components/RefreshControls";
 import { HistoryChart, type HistoryPoint } from "@/components/HistoryChart";
 import {
@@ -116,7 +114,7 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
   const [asset, setAsset] = useState<AssetView | null | undefined>(undefined);
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
-  const cancelRef = useRef<(() => void) | null>(null);
+  const titleManager = useRef<AssetTitleManager | null>(null);
   const [history, setHistory] = useState<HistoryPoint[] | null>(null);
   const [disputeReport, setDisputeReport] = useState<DisputedReportDetails | null>(null);
   const [disputeSubmitting, setDisputeSubmitting] = useState(false);
@@ -167,63 +165,6 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
       .catch(() => {/* indexer unavailable; leave history null */});
   }, [sac]);
 
-  const fetch = useCallback(() => {
-  const [loadedAsset, setLoadedAsset] = useState<{
-    sac: string;
-    asset: AssetView | null;
-  } | null>(null);
-  const [error, setError] = useState<{ sac: string; message: string } | null>(null);
-  const [now, setNow] = useState(nowSecs());
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
-  const titleManager = useRef<AssetTitleManager | null>(null);
-  const currentAsset = loadedAsset?.sac === sac ? loadedAsset.asset : undefined;
-  const currentCoverage = currentAsset?.coverage;
-  const currentError = error?.sac === sac ? error.message : null;
-  const title =
-    query.ok && !currentError && currentAsset && currentCoverage
-      ? formatAssetTitle(
-          currentAsset.code,
-          currentCoverage.bps,
-          statusOf(
-            currentCoverage.bps,
-            currentCoverage.reportAsOf,
-            currentCoverage.supplyPostedAt,
-            now,
-          ),
-        )
-      : null;
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!sac) return;
-    if (cancelRef.current) cancelRef.current();
-    let cancelled = false;
-    cancelRef.current = () => {
-      cancelled = true;
-    };
-    loadAsset(sac)
-      .then((a) => {
-        if (cancelled) return;
-        setAsset(a);
-        setLoadedAsset({ sac, asset: a });
-        setNow(nowSecs());
-        setError(null);
-        if (!a) return;
-        const addresses = Object.values(a.reports)
-          .filter((r): r is ReportView => r !== undefined)
-          .map((r) => r.reporter);
-        if (a.supply) addresses.push(a.supply.poster);
-        loadReporterNames(addresses)
-          .then((n) => {
-            if (!cancelled) setNames(n);
-          })
-          .catch((e: unknown) => console.warn("Could not load reporter names", e));
-          .then(setNames)
-          .catch((e: unknown) => logger.warn("Could not load reporter names", e));
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-      });
   const load = useCallback(async () => {
     if (!sac) return;
     const a = await loadAsset(sac);
@@ -233,32 +174,18 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
       .filter((r): r is ReportView => r !== undefined)
       .map((r) => r.reporter);
     if (a.supply) addresses.push(a.supply.poster);
-    // Names are an improvement on the addresses already shown, not a
-    // precondition for them, so a failed lookup leaves the page as it is.
     try {
       setNames(await loadReporterNames(addresses));
     } catch (e: unknown) {
       console.warn("Could not load reporter names", e);
     }
-          .then((loadedNames) => {
-            if (!cancelled) setNames(loadedNames);
-          })
-          .catch((e: unknown) => {
-            if (!cancelled) console.warn("Could not load reporter names", e);
-          });
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) {
-          setError({ sac, message: e instanceof Error ? e.message : String(e) });
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
   }, [sac]);
   const { now, refreshing, error, refresh } = useAutoRefresh(load);
-
-  const { refresh } = useAutoRefresh(fetch, intervalValue, sac);
+  const _c = asset?.coverage;
+  const title =
+    query.ok && _c && asset
+      ? formatAssetTitle(asset.code, _c.bps, statusOf(_c.bps, _c.reportAsOf, _c.supplyPostedAt, now))
+      : null;
 
   // Reports this browser has signed for the asset but not yet seen confirmed.
   useEffect(() => {
@@ -273,17 +200,6 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
     if (!asset || pending.length === 0) return;
     removePending(confirmedIn(pending, asset));
   }, [asset, pending]);
-
-  // A quiet re-read: a failure leaves the page as it is.
-  const refresh = useCallback(() => {
-    if (!sac) return;
-    loadAsset(sac)
-      .then((fresh) => {
-        if (fresh) setAsset((prev) => mergeFresh(prev, fresh));
-        setNow(nowSecs());
-      })
-      .catch((e: unknown) => console.warn("Could not refresh the asset", e));
-  }, [sac]);
 
   // While something is pending, listen for the indexer's event and swap the
   // confirmed report in as soon as it arrives. A poll backs the stream up, in
@@ -321,13 +237,6 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
     if (sac) setLastAsset(sac);
   }, [sac]);
 
-  // Remember the last asset opened so the homepage can restore it after a
-  // reload. Every navigation path that opens an asset passes through this
-  // page, so storing here keeps the value consistent.
-  useEffect(() => {
-    if (sac) setLastAsset(sac);
-  }, [sac]);
-
   if (!query.ok) {
     return (
       <section className="card mt" aria-labelledby="asset-query-heading">
@@ -348,13 +257,12 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
     );
   }
   if (error && asset === undefined)
-  if (currentError)
     return (
       <p className="notice notice-bad" role="alert">
-        Could not load this asset: {currentError}
+        Could not load this asset: {error}
       </p>
     );
-  if (currentAsset === undefined) {
+  if (asset === undefined) {
     return (
       <div style={{ display: "grid", gap: 14 }}>
         <Skeleton height={40} width="30%" />
@@ -363,15 +271,13 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
       </div>
     );
   }
-  if (currentAsset === null) {
+  if (asset === null) {
     return (
       <p className="notice notice-info">
         This asset is not listed on the coverage ledger. <Link href="/list/">List it</Link>.
       </p>
     );
   }
-
-  const asset = currentAsset;
   const c = asset.coverage;
   const status = statusOf(c?.bps, c?.reportAsOf, c?.supplyPostedAt, now);
   const tiers = [Tier.AuditorSigned, Tier.IssuerSigned, Tier.Transcribed];
@@ -393,7 +299,7 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
       <p className="sub">
         <Link href={`/asset/history/?sac=${asset.sac}`}>History</Link>
       </p>
-      <LiveUpdates sac={asset.sac} onRefresh={() => setRefresh((n) => n + 1)} />
+      <LiveUpdates sac={asset.sac} onRefresh={refresh} />
       <WatchButton sac={asset.sac} code={asset.code} bps={c?.bps} status={status} />
       <div className="spread">
         <div>
@@ -419,10 +325,6 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
             onChange={setIntervalValue}
             onRefresh={refresh}
           />
-          <div className="row">
-            <StatusPill status={status} />
-            {c ? <TierPill tier={c.tier} /> : null}
-          </div>
         <div className="row">
           <StatusPill status={status} />
           {c ? <TierPill tier={c.tier} /> : null}
@@ -443,6 +345,7 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
           >
             {refreshing ? "Refreshing…" : "Refresh"}
           </button>
+        </div>
         </div>
       </div>
 
@@ -512,22 +415,7 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
 
       <div className="spread">
         <h2>Reserve reports</h2>
-        {!watcher && Object.values(asset.reports).some(Boolean) ? (
-          <button
-            type="button"
-            className="secondary"
-            onClick={connectWatcher}
-            disabled={connecting}
-          >
-            {connecting ? "Checking wallet…" : "Connect watcher wallet"}
-          </button>
-        ) : null}
       </div>
-      {walletStatus ? (
-        <p className="sub" role="status">
-          {walletStatus}
-        </p>
-      ) : null}
       <p className="sub">
         Latest report per signer tier. Coverage uses the freshest one. Each report carries the
         SHA-256 of its source document, so you can check the file has not changed.
@@ -547,45 +435,12 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
               <th>As of</th>
               <th>Signed by</th>
               <th>Document</th>
-              {watcher ? <th scope="col">Actions</th> : null}
-              <th>Action</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
             {tiers.flatMap((tier) => {
               const r = asset.reports[tier];
-              return r ? (
-                <ReportRow
-                  key={tier}
-                  report={r}
-                  supply={asset.supply?.amount}
-                  issuer={asset.issuer}
-                  now={now}
-                  name={names.get(r.reporter)}
-                  onDispute={watcher && asset.sac === sac ? () => setSelected(r) : undefined}
-                  onDispute={(rep, bps) => {
-                    setDisputeNotice(null);
-                    setDisputeError(null);
-                    setDisputeReport({
-                      reporter: rep.reporter,
-                      reporterName: names.get(rep.reporter),
-                      asOf: rep.asOf,
-                      bps,
-                      tier: rep.tier,
-                      amount: rep.amount,
-                      sac: asset.sac,
-                    });
-                  }}
-                />
-              ) : (
-                <tr key={tier}>
-                  <td>{tierLabel(tier)}</td>
-                  <td colSpan={watcher ? 6 : 5} className="sub">
-                  <td colSpan={7} className="sub">
-                    No report at this tier.
-                  </td>
-                </tr>
-              );
               // Newest pending report first, above the confirmed one it will replace.
               const rows = pendingFor(pending, asset.sac)
                 .filter((p) => p.tier === tier)
@@ -610,13 +465,26 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
                     issuer={asset.issuer}
                     now={now}
                     name={names.get(r.reporter)}
+                    onDispute={(rep, bps) => {
+                      setDisputeNotice(null);
+                      setDisputeError(null);
+                      setDisputeReport({
+                        reporter: rep.reporter,
+                        reporterName: names.get(rep.reporter),
+                        asOf: rep.asOf,
+                        bps,
+                        tier: rep.tier,
+                        amount: rep.amount,
+                        sac: asset.sac,
+                      });
+                    }}
                   />,
                 );
               } else if (rows.length === 0) {
                 rows.push(
                   <tr key={tier}>
                     <td>{tierLabel(tier)}</td>
-                    <td colSpan={5} className="sub">
+                    <td colSpan={6} className="sub">
                       No report at this tier.
                     </td>
                   </tr>,
@@ -628,72 +496,6 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
         </table>
       </div>
 
-      <dialog
-        ref={dialog}
-        className="wallet-dialog"
-        aria-labelledby="dispute-title"
-        onClose={() => setSelected(null)}
-        onCancel={(event) => {
-          if (inFlight.current) event.preventDefault();
-        }}
-      >
-        <div className="wallet-dialog-head">
-          <h2 id="dispute-title">Dispute reserve report</h2>
-        </div>
-        {selected ? (
-          <div className="wallet-dialog-body">
-            <dl>
-              <dt>Asset</dt>
-              <dd>
-                {asset.code} <code className="break">{asset.sac}</code>
-              </dd>
-              <dt>Tier</dt>
-              <dd>{tierLabel(selected.tier)}</dd>
-              <dt>Reserves</dt>
-              <dd>{formatUnits(selected.amount)}</dd>
-              <dt>As of (UTC)</dt>
-              <dd>{new Date(selected.asOf * 1000).toISOString()}</dd>
-              <dt>Reporter</dt>
-              <dd>
-                <code className="break">{selected.reporter}</code>
-              </dd>
-            </dl>
-            <div className="row">
-              <button
-                ref={cancelButton}
-                type="button"
-                className="secondary"
-                disabled={submitting}
-                onClick={() => dialog.current?.close()}
-              >
-                Cancel
-              </button>
-              <button type="button" disabled={submitting} onClick={dispute}>
-                {submitting ? "Submitting dispute…" : "Confirm dispute"}
-              </button>
-            </div>
-          </div>
-        ) : null}
-      </dialog>
-      <div className="dispute-toast" aria-live="polite">
-        {outcome ? (
-          <div className={`notice ${"hash" in outcome ? "notice-ok" : "notice-bad"}`}>
-            {"hash" in outcome ? (
-              <>
-                Dispute submitted.{" "}
-                <a href={explorer.tx(outcome.hash)} target="_blank" rel="noreferrer">
-                  View transaction
-                </a>
-              </>
-            ) : (
-              <>Dispute failed. {outcome.error}</>
-            )}{" "}
-            <button type="button" className="secondary" onClick={() => setOutcome(null)}>
-              Dismiss
-            </button>
-          </div>
-        ) : null}
-      </div>
       {disputeNotice ? (
         <p className="notice notice-ok mt" role="status">
           {disputeNotice}
@@ -771,7 +573,6 @@ function ReportRow({
   issuer: string;
   now: number;
   name?: string;
-  onDispute?: () => void;
   onDispute?: (report: ReportView, bps: number) => void;
   /** Signed by this browser, not yet confirmed by the indexer. */
   pending?: boolean;
@@ -855,24 +656,14 @@ function ReportRow({
           <button
             type="button"
             className="secondary"
-            onClick={onDispute}
-            aria-label={`Dispute ${tierLabel(report.tier)} report`}
+            style={{ padding: "2px 8px", fontSize: "0.8rem" }}
+            onClick={() => onDispute(report, bps)}
+            title="Dispute this reserve report"
           >
             Dispute
           </button>
         </td>
       ) : null}
-      <td>
-        <button
-          type="button"
-          className="secondary"
-          style={{ padding: "2px 8px", fontSize: "0.8rem" }}
-          onClick={() => onDispute?.(report, bps)}
-          title="Dispute this reserve report"
-        >
-          Dispute
-        </button>
-      </td>
     </tr>
   );
 }
@@ -1368,6 +1159,9 @@ function EmbedBadge({ sac }: { sac: string }) {
             : null}
       </p>
     </section>
+  );
+}
+
 // ---- Watchlist ---------------------------------------------------------------
 
 interface WatchButtonProps {

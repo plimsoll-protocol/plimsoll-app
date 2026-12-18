@@ -298,3 +298,73 @@ describe("IndexerClient.reporterReports", () => {
     });
   });
 });
+
+describe("IndexerClient.assetGroups", () => {
+  it("returns groups from /v1/groups", async () => {
+    const group = {
+      id: "usd-stablecoins",
+      name: "USD Stablecoins",
+      sacs: ["C123", "C456"],
+      aggregate_bps: 10_200,
+      aggregate_tier: "issuer_signed",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    const f = vi.fn(async () => json({ groups: [group] }));
+    const c = new IndexerClient("http://x", f as unknown as typeof fetch);
+    const groups = await c.assetGroups();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.id).toBe("usd-stablecoins");
+    expect((f.mock.calls[0] as unknown[])[0]).toBe("http://x/v1/groups");
+  });
+
+  it("returns empty array on 404 (indexer does not support groups)", async () => {
+    const f = vi.fn(async () => json({ error: "not found" }, 404));
+    const c = new IndexerClient("http://x", f as unknown as typeof fetch);
+    await expect(c.assetGroups()).resolves.toEqual([]);
+  });
+
+  it("assetGroup() returns null on 404", async () => {
+    const f = vi.fn(async () => json({ error: "not found" }, 404));
+    const c = new IndexerClient("http://x", f as unknown as typeof fetch);
+    await expect(c.assetGroup("unknown")).resolves.toBeNull();
+  });
+});
+
+describe("IndexerClient.governanceProposals", () => {
+  it("returns proposals from /v1/governance", async () => {
+    const proposal = {
+      seq: 1,
+      title: "Increase reporter stake",
+      description: "",
+      proposer: "GA…",
+      status: "open",
+      vote_start_ledger: 100,
+      vote_end_ledger: 200,
+      yes_weight: "1000",
+      no_weight: "0",
+      abstain_weight: "0",
+      votes: [],
+      tx_hash: "abc",
+      proposed_at: "2026-01-01T00:00:00Z",
+    };
+    const f = vi.fn(async () => json({ proposals: [proposal] }));
+    const c = new IndexerClient("http://x", f as unknown as typeof fetch);
+    const proposals = await c.governanceProposals();
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0]?.seq).toBe(1);
+    expect(proposals[0]?.status).toBe("open");
+    expect((f.mock.calls[0] as unknown[])[0]).toBe("http://x/v1/governance");
+  });
+
+  it("returns empty array on 404 (indexer does not support governance)", async () => {
+    const f = vi.fn(async () => json({ error: "not found" }, 404));
+    const c = new IndexerClient("http://x", f as unknown as typeof fetch);
+    await expect(c.governanceProposals()).resolves.toEqual([]);
+  });
+
+  it("governanceProposal() returns null on 404", async () => {
+    const f = vi.fn(async () => json({ error: "not found" }, 404));
+    const c = new IndexerClient("http://x", f as unknown as typeof fetch);
+    await expect(c.governanceProposal(99)).resolves.toBeNull();
+  });
+});

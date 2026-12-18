@@ -529,8 +529,8 @@ export class PlimsollContracts extends ContractClient {
     return this.prepare(admin, this.registry.call("revoke", addr(reporter)), opts);
   }
 
-  /** Prepare a dispute_report transaction on the coverage ledger. */
-  async prepareDisputeReport(
+  /** Prepare a dispute_report transaction on the coverage ledger by tier. */
+  async prepareDisputeReportByTier(
     disputer: string,
     sac: string,
     tier: Tier,

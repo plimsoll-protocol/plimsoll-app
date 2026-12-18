@@ -142,6 +142,72 @@ export interface IndexerNetwork {
   reporter_registry_id: string;
 }
 
+/**
+ * A named group of assets whose combined coverage is surfaced as a single
+ * card. Groups are defined by the indexer operator and may span multiple
+ * issuers (e.g. several USD stablecoin SACs grouped under "USD Stablecoins").
+ */
+export interface IndexerAssetGroup {
+  /** Stable identifier for the group, e.g. `"usd-stablecoins"`. */
+  id: string;
+  /** Human-readable name, e.g. `"USD Stablecoins"`. */
+  name: string;
+  /** SAC addresses of the assets in the group. */
+  sacs: string[];
+  /**
+   * Aggregate coverage BPS across all group members (worst-case across the
+   * group, to avoid false confidence), or null when no member has coverage.
+   */
+  aggregate_bps: number | null;
+  /** Tier of the worst-covered member, or null. */
+  aggregate_tier: IndexerReport["tier"] | null;
+  /** RFC 3339 time the group definition was last updated. */
+  updated_at: string;
+}
+
+/** Status of one on-chain governance proposal. */
+export type GovernanceProposalStatus = "open" | "passed" | "rejected" | "executed" | "expired";
+
+/** One on-chain governance vote cast by a reporter or stake holder. */
+export interface GovernanceVote {
+  voter: string;
+  choice: "yes" | "no" | "abstain";
+  weight: string;
+  tx_hash: string;
+  voted_at: string;
+}
+
+/**
+ * An on-chain governance proposal. Proposals gate changes to the coverage
+ * ledger configuration, the reporter registry threshold, or the protocol
+ * parameters.
+ */
+export interface GovernanceProposal {
+  /** Numeric sequence, unique per proposal. */
+  seq: number;
+  /** Short summary of what the proposal changes. */
+  title: string;
+  /** Longer description; may be empty. */
+  description: string;
+  /** Proposer's account address. */
+  proposer: string;
+  status: GovernanceProposalStatus;
+  /** Ledger at which voting opens. */
+  vote_start_ledger: number;
+  /** Ledger at which voting closes (or closed). */
+  vote_end_ledger: number;
+  /** Cumulative weight of yes votes. */
+  yes_weight: string;
+  /** Cumulative weight of no votes. */
+  no_weight: string;
+  /** Cumulative weight of abstain votes. */
+  abstain_weight: string;
+  /** All votes cast, newest first. */
+  votes: GovernanceVote[];
+  tx_hash: string;
+  proposed_at: string;
+}
+
 /** Outcome of the state reconciler's latest run over one asset. */
 export interface IndexerReconcileAsset {
   sac: string;
@@ -377,6 +443,60 @@ export class IndexerClient {
    * about the reconciler — rather than thrown, because an older indexer is not
    * a failure of the page asking.
    */
+  /**
+   * List all asset groups defined by the indexer operator.
+   * Returns an empty array when the indexer does not support groups yet.
+   */
+  async assetGroups(opts?: RequestOptions): Promise<IndexerAssetGroup[]> {
+    try {
+      const body = await this.get<{ groups: IndexerAssetGroup[] }>("/v1/groups", opts);
+      return body.groups;
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return [];
+      throw err;
+    }
+  }
+
+  /**
+   * Fetch one asset group by its stable id.
+   * Returns null when the group does not exist.
+   */
+  async assetGroup(id: string, opts?: RequestOptions): Promise<IndexerAssetGroup | null> {
+    try {
+      return await this.get<IndexerAssetGroup>(`/v1/groups/${encodeURIComponent(id)}`, opts);
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /**
+   * List on-chain governance proposals, most recent first.
+   * Returns an empty array when the indexer does not support governance yet.
+   */
+  async governanceProposals(opts?: RequestOptions): Promise<GovernanceProposal[]> {
+    try {
+      const body = await this.get<{ proposals: GovernanceProposal[] }>("/v1/governance", opts);
+      return body.proposals;
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return [];
+      throw err;
+    }
+  }
+
+  /**
+   * Fetch one governance proposal by its sequence number.
+   * Returns null when the proposal does not exist.
+   */
+  async governanceProposal(seq: number, opts?: RequestOptions): Promise<GovernanceProposal | null> {
+    try {
+      return await this.get<GovernanceProposal>(`/v1/governance/${seq}`, opts);
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
   async reconcileStatus(
     sac?: string,
     opts?: RequestOptions,

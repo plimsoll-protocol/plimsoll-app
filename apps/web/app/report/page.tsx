@@ -162,7 +162,7 @@ export default function ReportPage() {
         amount: units,
         asOf: asOfSecs,
         docHash,
-        docUri: docUriCheck.uri,
+        docUri: (docUriCheck as { valid: true; uri: string }).uri,
       });
       setStatus({ kind: "busy", msg: "Waiting for your signature…" });
       const signed = await signXdr(xdr, address);
@@ -295,7 +295,11 @@ export default function ReportPage() {
               </>
             ) : (
               <p className="notice notice-info" style={{ margin: 0 }}>
-                {noSupplyNote(selected)}
+                {selected
+                  ? selected.supply
+                    ? "No supply snapshot available to calculate a percentage from."
+                    : `${selected.code} has no supply snapshot yet.`
+                  : "No asset selected yet, so there is no supply to compare against."}
               </p>
             )
           ) : null}

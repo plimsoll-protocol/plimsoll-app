@@ -1,12 +1,9 @@
-import { expect, test } from "@playwright/test";
-import { PUSD_ISSUER, expectNoCriticalA11yViolations, mockIndexer } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ASSET_SAC, mockIndexer } from "./fixtures";
 
 type Violation = Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"][number];
 
-/** Every violation, with its impact and the selector of each offending node. */
 function describeViolations(label: string, violations: readonly Violation[]): string {
   if (violations.length === 0) return `${label}: no violations`;
   const lines = [`${label}: ${violations.length} violation(s)`];
@@ -17,11 +14,6 @@ function describeViolations(label: string, violations: readonly Violation[]): st
   return lines.join("\n");
 }
 
-/**
- * Runs axe on the current page. Every violation is logged with its impact and
- * element selector; only critical violations fail the test, which is the
- * threshold the repository agreed to hold CI to.
- */
 async function expectNoCriticalViolations(page: Page, label: string): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();
   for (const v of results.violations) {
@@ -39,27 +31,6 @@ test.describe("accessibility", () => {
     await mockIndexer(page);
   });
 
-  test("asset list has no critical violations", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.getByRole("link", { name: /PUSD/ })).toBeVisible();
-
-    await expectNoCriticalA11yViolations(page, "asset list");
-  });
-
-  test("asset detail has no critical violations", async ({ page }) => {
-    await page.goto(`/asset/?asset=PUSD:${PUSD_ISSUER}`);
-    await expect(page.getByRole("heading", { level: 1, name: "PUSD" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Reserve reports" })).toBeVisible();
-
-    await expectNoCriticalA11yViolations(page, "asset detail");
-  });
-
-  test("reporter directory has no critical violations", async ({ page }) => {
-    await page.goto("/reporters/");
-    await expect(page.getByRole("heading", { level: 1, name: "Reporters" })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "Alice Audit" })).toBeVisible();
-
-    await expectNoCriticalA11yViolations(page, "reporter directory");
   test("asset list has no critical axe violations", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("link", { name: /PUSD/ }).first()).toBeVisible();
@@ -75,7 +46,6 @@ test.describe("accessibility", () => {
   test("reporter directory has no critical axe violations", async ({ page }) => {
     await page.goto("/reporters/");
     await expect(page.getByRole("heading", { level: 1, name: "Reporters" })).toBeVisible();
-    // The panel opens by default on desktop, after the stored-state effect runs.
     await expect(page.locator("#reporter-filter-panel")).toBeVisible();
     await expect(page.getByText("Alice Audit")).toBeVisible();
     await expectNoCriticalViolations(page, "reporter directory");
