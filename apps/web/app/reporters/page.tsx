@@ -56,12 +56,12 @@ function SortTh({
   const active = col === current;
   const arrow = active ? (dir === "asc" ? " ↑" : " ↓") : "";
   return (
-    <th scope="col" title={tooltip}>
-      <button
-        className="sort-btn"
-        onClick={() => onSort(col)}
-        aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
-      >
+    <th
+      scope="col"
+      title={tooltip}
+      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button className="sort-btn" onClick={() => onSort(col)}>
         {label}
         {arrow}
       </button>
