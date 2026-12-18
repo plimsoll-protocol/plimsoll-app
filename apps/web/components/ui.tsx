@@ -154,9 +154,7 @@ export function CopyButton({
       <button
         type="button"
         className={
-          variant === "icon"
-            ? "secondary copy-trigger copy-trigger-icon"
-            : "secondary copy-trigger"
+          variant === "icon" ? "secondary copy-trigger copy-trigger-icon" : "secondary copy-trigger"
         }
         onClick={copy}
         disabled={disabled}
@@ -177,16 +175,6 @@ export function CopyButton({
         {status === "idle" ? "" : copyAnnouncement(status === "copied")}
       </span>
     </span>
-  );
-}
-
-/** The Plimsoll mark: a ring crossed by the load line. */
-export function PlimsollMark({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="11" fill="none" stroke="var(--brand)" strokeWidth="3" />
-      <rect x="1" y="14.5" width="30" height="3" rx="1.5" fill="var(--mark)" />
-    </svg>
   );
 }
 
@@ -263,7 +251,6 @@ const TIER_CLASS: Record<Tier, string> = {
 const TIER_TOOLTIP: Record<Tier, string> = {
   [Tier.AuditorSigned]:
     "Tier 3 — Auditor-signed: reserves independently verified by a registered auditor",
-  [Tier.AuditorSigned]: "Tier 3 — Auditor-signed: reserves independently verified by a registered auditor",
   [Tier.IssuerSigned]: "Tier 2 — Issuer-signed: reserves attested directly by the asset issuer",
   [Tier.Transcribed]:
     "Tier 1 — Transcribed: reserves copied from a public source by a registered transcriber",

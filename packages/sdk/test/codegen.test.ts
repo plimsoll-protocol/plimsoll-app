@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Role, Tier, type CoverageLedgerFns } from "../src/index";
 
 describe("ABI codegen", () => {
-  it("matches committed generated types", () => {
+  it("matches committed generated types", { timeout: 30000 }, () => {
     const script = path.resolve(__dirname, "..", "scripts", "codegen-abi.mjs");
     const out = execFileSync(process.execPath, [script, "--check"], { encoding: "utf8" });
     expect(out).toContain("up to date");

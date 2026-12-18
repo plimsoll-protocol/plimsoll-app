@@ -454,20 +454,6 @@ export class PlimsollContracts extends ContractClient {
 
   // -- writes: return prepared, unsigned transaction XDR --
 
-  /** Dispute the report identified by SAC and its Unix timestamp in seconds. */
-  async prepareDisputeReport(
-    watcher: string,
-    sac: string,
-    asOf: number | bigint,
-    opts?: PrepareOptions,
-  ): Promise<string> {
-    return this.prepare(
-      watcher,
-      this.ledger.call("dispute_report", addr(watcher), addr(sac), u64(asOf)),
-      opts,
-    );
-  }
-
   /** List a classic asset by SAC address. Anyone may call it. */
   async prepareListAsset(source: string, sac: string, opts?: PrepareOptions): Promise<string> {
     return this.prepare(source, this.ledger.call("list_asset", addr(sac)), opts);
@@ -508,6 +494,27 @@ export class PlimsollContracts extends ContractClient {
   /** Post a reserve figure. The reporter must be the transaction source. */
   async preparePostReserve(a: ReservePostArgs, opts?: PrepareOptions): Promise<string> {
     return this.prepare(a.reporter, this.postReserveOperation(a), opts);
+  }
+
+  /**
+   * Prepare one signed transaction per entry. All entries must share the same
+   * reporter address. Returns the prepared (unsigned) XDR for each in order.
+   * Soroban allows exactly one InvokeHostFunctionOp per transaction, so each
+   * report becomes its own transaction ready for sequential signing and
+   * submission.
+   *
+   * @throws {Error} When `entries` is empty or reporters differ across entries.
+   */
+  async prepareBatchPostReserve(
+    entries: ReservePostArgs[],
+    opts?: PrepareOptions,
+  ): Promise<string[]> {
+    if (entries.length === 0) throw new Error("entries must not be empty");
+    const reporter = entries[0]!.reporter;
+    if (entries.some((e) => e.reporter !== reporter)) {
+      throw new Error("all entries must share the same reporter address");
+    }
+    return Promise.all(entries.map((e) => this.preparePostReserve(e, opts)));
   }
 
   async prepareSetReporter(

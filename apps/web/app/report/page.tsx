@@ -29,6 +29,13 @@ type Status =
   | { kind: "ok"; hash: string; tier: Tier; sac: string }
   | { kind: "err"; msg: string };
 
+function noSupplyNote(asset: AssetView | undefined): string {
+  if (!asset) return "Select an asset to see a supply comparison.";
+  if (!asset.supply)
+    return `No on-chain supply snapshot yet for ${asset.code}. The percentage will be shown once one is available.`;
+  return "No supply data available.";
+}
+
 const ReportForm = dynamic(() => import("./ReportForm"), {
   ssr: false,
   loading: () => <FormSkeleton />,
@@ -148,6 +155,7 @@ export default function ReportPage() {
 
   const confirmSign = async () => {
     if (!address || !tier || amountCheck.kind !== "valid" || preview?.warning) return;
+    if (!docUriCheck?.valid) return;
     setModalOpen(false);
     // Set once the wallet signs, so a failure after that point can take the
     // optimistic row back off the asset page.
@@ -541,11 +549,12 @@ export const ERRORS: Record<number, string> = {
 };
 
 export function friendly(e: unknown, fallback: string): string {
-  const code =
-    e instanceof ContractCallError
-      ? e.code
-      : parseContractErrorCode(fallback);
-  return (code !== undefined && ERRORS[code]) || (code !== undefined && describeError(code, "ledger")) || fallback;
+  const code = e instanceof ContractCallError ? e.code : parseContractErrorCode(fallback);
+  return (
+    (code !== undefined && ERRORS[code]) ||
+    (code !== undefined && describeError(code, "ledger")) ||
+    fallback
+  );
 }
 
 function Bar({ height, width = "100%" }: { height: number; width?: string }) {

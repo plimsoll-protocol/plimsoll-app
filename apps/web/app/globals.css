@@ -250,7 +250,9 @@ p {
   font-weight: 600;
   cursor: pointer;
   line-height: 1;
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .theme-option:hover {
   color: var(--ink);
@@ -1644,6 +1646,7 @@ button.filter-toggle {
 .dispute-toast > .notice {
   pointer-events: auto;
   box-shadow: 0 4px 20px rgb(0 0 0 / 20%);
+}
 /* reporter directory filters */
 .filter-panel {
   display: grid;

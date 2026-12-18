@@ -1,50 +1,37 @@
 "use client";
 
 import Link from "next/link";
-<<<<<<< HEAD
-<<<<<<< HEAD
-import { useCallback, useRef, useState } from "react";
 import { useEffect, useRef, useState } from "react";
->>>>>>> pr-160
-import { useEffect, useMemo, useState } from "react";
->>>>>>> pr-184
-=======
-import { useEffect, useRef, useState } from "react";
-=======
-import { useCallback, useEffect, useRef, useState } from "react";
 import { ago, shortAddress, type IndexerReporter } from "@plimsoll/sdk";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { Skeleton, nowSecs } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporters } from "@/lib/data";
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 import { reporterHref } from "@/lib/reporter-profile";
 import {
-  DEFAULT_REPORTER_SORT,
+  DEFAULT_REPORTER_FILTER,
   REPORTER_SORTS,
-  REPORTER_SORT_LABELS,
+  SORT_LABELS,
   activeFilterCount,
+  defaultFilterPanelOpen,
   filterReporters,
   groupReporters,
-  isReporterSort,
+  parseReporterSort,
+  readFilterPanelOpen,
   updatedAt,
+  writeFilterPanelOpen,
+  type ReporterFilter,
   type ReporterGroup,
 } from "@/lib/reporters";
-import {
-  DESKTOP_FILTER_QUERY,
-  defaultPanelOpen,
-  readPanelPreference,
-  writePanelPreference,
-} from "@/lib/filter-panel";
-import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
-import { RefreshControls } from "@/components/RefreshControls";
 
 type SortKey = "name" | "stake" | "reports" | "disputes" | "reputation" | "updated";
 type SortDir = "asc" | "desc";
 
-function sortReporters(list: IndexerReporter[], key: SortKey, dir: SortDir): IndexerReporter[] {
+function sortReportersLocal(
+  list: IndexerReporter[],
+  key: SortKey,
+  dir: SortDir,
+): IndexerReporter[] {
   const sign = dir === "asc" ? 1 : -1;
   return [...list].sort((a, b) => {
     let cmp = 0;
@@ -124,7 +111,7 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
     }
   };
 
-  const rows = sortReporters(group.reporters, sortKey, sortDir);
+  const rows = sortReportersLocal(group.reporters, sortKey, sortDir);
 
   return (
     <div className="table-wrap">
@@ -203,19 +190,13 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
                   <>
                     <td className="num">{formatStake(reporter.stake)}</td>
                     <td className="num">
-                      {reporter.reports !== undefined
-                        ? reporter.reports.toLocaleString()
-                        : "—"}
+                      {reporter.reports !== undefined ? reporter.reports.toLocaleString() : "—"}
                     </td>
                     <td className="num">
-                      {reporter.disputes !== undefined
-                        ? reporter.disputes.toLocaleString()
-                        : "—"}
+                      {reporter.disputes !== undefined ? reporter.disputes.toLocaleString() : "—"}
                     </td>
                     <td className="num">
-                      {reporter.reputation !== undefined
-                        ? `${reporter.reputation}/100`
-                        : "—"}
+                      {reporter.reputation !== undefined ? `${reporter.reputation}/100` : "—"}
                     </td>
                   </>
                 ) : null}
@@ -236,128 +217,29 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
     </div>
   );
 }
-import {
-  DEFAULT_REPORTER_SORT,
-  REPORTER_SORTS,
-  REPORTER_SORT_LABELS,
-  activeFilterCount,
-  filterReporters,
-  groupReporters,
-  isReporterSort,
-  updatedAt,
-  type ReporterSort,
-} from "@/lib/reporters";
-import {
-  DESKTOP_FILTER_QUERY,
-  defaultPanelOpen,
-  readPanelPreference,
-  writePanelPreference,
-} from "@/lib/filter-panel";
->>>>>>> pr-160
-=======
-import {
-  REPUTATION_TOOLTIP,
-  groupReporters,
-  reputationOf,
-  reputationText,
-  sortReporters,
-  updatedAt,
-  type ReporterSort,
-  type SortDirection,
-} from "@/lib/reporters";
->>>>>>> pr-184
-=======
-import {
-  DEFAULT_REPORTER_FILTER,
-  REPORTER_SORTS,
-  SORT_LABELS,
-  activeFilterCount,
-  defaultFilterPanelOpen,
-  filterReporters,
-  groupReporters,
-  parseReporterSort,
-  readFilterPanelOpen,
-  updatedAt,
-  writeFilterPanelOpen,
-  type ReporterFilter,
-} from "@/lib/reporters";
-=======
 
 export default function ReportersPage() {
+  const noIndexer = indexer === null;
   const [reporters, setReporters] = useState<IndexerReporter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(nowSecs());
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState(DEFAULT_REPORTER_SORT);
-  const [filtersOpen, setFiltersOpen] = useState(true);
-  const filterToggle = useRef<HTMLButtonElement>(null);
-  const [sort, setSort] = useState<ReporterSort>("name");
-  const [direction, setDirection] = useState<SortDirection>("asc");
->>>>>>> pr-184
   const [filter, setFilter] = useState<ReporterFilter>(DEFAULT_REPORTER_FILTER);
-  // Closed for the first paint, then the stored choice (or the viewport
-  // default) is applied in an effect so the server and client markup match.
   const [panelOpen, setPanelOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
-=======
-  const noIndexer = indexer === null;
-  const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
-  const cancelRef = useRef<(() => void) | null>(null);
 
-  const fetch = useCallback(() => {
-    if (cancelRef.current) cancelRef.current();
-    let cancelled = false;
-    cancelRef.current = () => {
-      cancelled = true;
-    };
+  useEffect(() => {
+    if (!indexer) return;
     loadReporters()
       .then((list) => {
-        if (cancelled) return;
         setReporters(list);
         setNow(nowSecs());
         setError(null);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+        setError(err instanceof Error ? err.message : String(err));
       });
   }, []);
 
-  const { refresh } = useAutoRefresh(fetch, intervalValue);
-
-  const groups = reporters ? groupReporters(reporters).filter((g) => g.reporters.length > 0) : [];
-  // Without a stored choice, open on desktop and closed on a narrow screen.
-  useEffect(() => {
-    const stored = readPanelPreference(window.localStorage);
-    setFiltersOpen(stored ?? defaultPanelOpen(window.matchMedia(DESKTOP_FILTER_QUERY).matches));
-  }, []);
-
-  const visible = reporters ? filterReporters(reporters, query) : [];
-  const groups = groupReporters(visible, sort).filter((g) => g.reporters.length > 0);
-  const filterCount = activeFilterCount(query, sort);
-
-  const toggleFilters = () => {
-    const next = !filtersOpen;
-    setFiltersOpen(next);
-    if (typeof window !== "undefined") writePanelPreference(window.localStorage, next);
-  };
-
-  const closeFilters = () => {
-    setFiltersOpen(false);
-    if (typeof window !== "undefined") writePanelPreference(window.localStorage, false);
-    filterToggle.current?.focus();
-  };
->>>>>>> pr-160
-  const groups = useMemo(() => {
-    if (!reporters) return [];
-    return groupReporters(reporters)
-      .map((group) => ({ ...group, reporters: sortReporters(group.reporters, sort, direction) }))
-      .filter((group) => group.reporters.length > 0);
-  }, [reporters, sort, direction]);
-
-  const ariaSort = (column: ReporterSort) =>
-    sort === column ? (direction === "asc" ? "ascending" : "descending") : "none";
->>>>>>> pr-184
-=======
   useEffect(() => {
     const stored = readFilterPanelOpen(typeof window === "undefined" ? null : window.localStorage);
     const desktop =
@@ -374,100 +256,17 @@ export default function ReportersPage() {
   const groups = groupReporters(filtered).filter((g) => g.reporters.length > 0);
   const filtersActive = activeFilterCount(filter);
   const clearFilters = () => setFilter(DEFAULT_REPORTER_FILTER);
-=======
 
   return (
     <>
       <Breadcrumb items={[{ label: "Reporters" }]} />
-      <div className="spread">
-        <div>
-          <div className="eyebrow">Reporter registry</div>
-          <h1 style={{ margin: 0 }}>Reporters</h1>
-        </div>
-        <RefreshControls
-          interval={intervalValue}
-          onChange={setIntervalValue}
-          onRefresh={refresh}
-        />
-      </div>
+      <div className="eyebrow">Reporter registry</div>
+      <h1>Reporters</h1>
       <p className="sub" style={{ maxWidth: 680 }}>
         Reserve figures carry the weight of whoever signed them. These are the auditors,
         transcribers and supply posters registered on {config.networkName}, their stake, report and
         dispute history, and when each was last updated.
       </p>
-
-      {!noIndexer ? (
-        <section className="card filter-panel mt" aria-labelledby="reporter-filters-heading">
-          <div className="filter-panel-head">
-            <h2 id="reporter-filters-heading" className="sr-only">
-              Filter reporters
-            </h2>
-            <button
-              ref={filterToggle}
-              type="button"
-              className="filter-toggle"
-              aria-expanded={filtersOpen}
-              aria-controls="reporter-filters"
-              onClick={toggleFilters}
-            >
-              <span className="filter-chevron" aria-hidden="true">
-                {filtersOpen ? "▾" : "▸"}
-              </span>
-              Filters
-              {!filtersOpen && filterCount > 0 ? (
-                <span
-                  className="filter-count"
-                  aria-label={`${filterCount} active ${filterCount === 1 ? "filter" : "filters"}`}
-                >
-                  {filterCount}
-                </span>
-              ) : null}
-            </button>
-            {reporters ? (
-              <span className="sub filter-summary" aria-live="polite">
-                {visible.length} of {reporters.length} shown
-              </span>
-            ) : null}
-          </div>
-          <div
-            id="reporter-filters"
-            className="filter-panel-body"
-            hidden={!filtersOpen}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                closeFilters();
-              }
-            }}
-          >
-            <label>
-              Search reporters
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Name or address"
-                autoComplete="off"
-              />
-            </label>
-            <label>
-              Sort by
-              <select
-                value={sort}
-                onChange={(event) => {
-                  if (isReporterSort(event.target.value)) setSort(event.target.value);
-                }}
-              >
-                {REPORTER_SORTS.map((option) => (
-                  <option key={option} value={option}>
-                    {REPORTER_SORT_LABELS[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </section>
-      ) : null}
 
       {noIndexer ? (
         <div className="notice notice-info mt">
@@ -509,33 +308,6 @@ export default function ReportersPage() {
         </p>
       ) : null}
 
-      {reporters && reporters.length > 0 && visible.length === 0 ? (
-        <p className="notice notice-info mt">
-          No reporter matches &ldquo;{query.trim()}&rdquo;. Try a different name or address.
-        </p>
-      {groups.length > 0 ? (
-        <div className="spread mt" style={{ alignItems: "flex-end", gap: 12 }}>
-          <label style={{ maxWidth: 200 }}>
-            Sort by
-            <select value={sort} onChange={(e) => setSort(e.target.value as ReporterSort)}>
-              <option value="name">Name</option>
-              <option value="reputation">Reputation</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setDirection((d) => (d === "asc" ? "desc" : "asc"))}
-            aria-label={
-              direction === "asc"
-                ? `Sort ${sort === "name" ? "names" : "reputation"} descending`
-                : `Sort ${sort === "name" ? "names" : "reputation"} ascending`
-            }
-          >
-            {direction === "asc" ? "Ascending ↑" : "Descending ↓"}
-          </button>
-        </div>
->>>>>>> pr-184
       {reporters && reporters.length > 0 ? (
         <section className="card mt" aria-labelledby="reporter-filters-heading">
           <div className="spread">
@@ -616,7 +388,6 @@ export default function ReportersPage() {
             Clear filters
           </button>
         </div>
-=======
       ) : null}
 
       {groups.map((group) => (

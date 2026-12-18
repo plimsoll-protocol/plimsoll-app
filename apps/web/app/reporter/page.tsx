@@ -66,8 +66,7 @@ function ReporterProfile({ address }: { address: string }) {
       .then((list) => {
         if (!cancelled) setEntry(list?.find((r) => r.address === address) ?? null);
       })
-      .catch((err: unknown) => {
-        console.warn("Could not load the reporter registry", err);
+      .catch(() => {
         if (!cancelled) setEntry(null);
       });
     loadReporterAssets(address)

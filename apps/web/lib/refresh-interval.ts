@@ -87,7 +87,6 @@ export function useAutoRefresh(
   // Run once on mount, and again whenever key changes.
   useEffect(() => {
     fnRef.current();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
   // Schedule periodic refreshes whenever ms changes.

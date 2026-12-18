@@ -108,7 +108,7 @@ async function runAudit() {
           .reduce((sum, v) => sum + v.nodes.length, 0);
 
         console.log(
-          `  ${route.padEnd(22)}: ${count} total violations (${seriousOrCrit} serious/critical)`
+          `  ${route.padEnd(22)}: ${count} total violations (${seriousOrCrit} serious/critical)`,
         );
       } catch (err) {
         console.error(`  Error auditing ${route} (${theme}):`, err.message);
@@ -126,7 +126,7 @@ async function runAudit() {
   console.log("SUMMARY OF SERIOUS & CRITICAL FINDINGS");
   console.log("=========================================");
   const seriousAndCritical = allFindings.filter(
-    (f) => f.impact === "serious" || f.impact === "critical"
+    (f) => f.impact === "serious" || f.impact === "critical",
   );
 
   console.log(`Total serious/critical findings: ${seriousAndCritical.length}`);
@@ -141,10 +141,7 @@ async function runAudit() {
   }
 
   const outName = process.argv[2] || "after_findings.json";
-  fs.writeFileSync(
-    path.resolve("../../" + outName),
-    JSON.stringify(allFindings, null, 2)
-  );
+  fs.writeFileSync(path.resolve("../../" + outName), JSON.stringify(allFindings, null, 2));
   console.log(`\nWrote full findings to ${outName}`);
 }
 

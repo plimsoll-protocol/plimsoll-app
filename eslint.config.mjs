@@ -38,9 +38,14 @@ export default defineConfig([
     rules: { "no-console": "off" },
   },
 
-  // Build scripts are not shipped to the browser.
+  // Build scripts and test infrastructure are not shipped to the browser.
   {
-    files: ["apps/web/scripts/apply-csp.mjs"],
+    files: [
+      "apps/web/scripts/apply-csp.mjs",
+      "apps/web/scripts/axe-audit.mjs",
+      "apps/web/e2e/static-server.mjs",
+      "apps/web/e2e/**/*.ts",
+    ],
     rules: { "no-console": "off" },
   },
 ]);

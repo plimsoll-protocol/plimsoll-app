@@ -23,6 +23,41 @@ type SubmitState =
   | { kind: "ok"; webhook: IndexerWebhook }
   | { kind: "err"; message: string };
 
+type WebhookTestState = { kind: "busy" } | { kind: "ok" } | { kind: "err"; message: string };
+
+function noticeFor(
+  state: WebhookTestState | undefined,
+): { text: string; tone: "ok" | "err" } | null {
+  if (!state || state.kind === "busy") return null;
+  if (state.kind === "ok") return { text: "Test payload sent successfully.", tone: "ok" };
+  return { text: state.message, tone: "err" };
+}
+
+function buttonLabel(state: WebhookTestState | undefined): string {
+  if (state?.kind === "busy") return "Sending…";
+  if (state?.kind === "ok") return "Sent ✓";
+  if (state?.kind === "err") return "Retry test";
+  return "Send test";
+}
+
+async function runWebhookTest(
+  client: NonNullable<typeof indexer>,
+  id: string,
+): Promise<WebhookTestState> {
+  try {
+    await client.testWebhook(id);
+    return { kind: "ok" };
+  } catch (err) {
+    const message =
+      err instanceof IndexerError
+        ? err.message
+        : err instanceof Error
+          ? err.message
+          : "Test failed.";
+    return { kind: "err", message };
+  }
+}
+
 function validateWebhookUrl(url: string): string | null {
   if (!url.trim()) return "Webhook URL is required.";
   try {
@@ -66,6 +101,7 @@ export default function SettingsPage() {
   const [thresholdError, setThresholdError] = useState<string | null>(null);
   const [submitState, setSubmitState] = useState<SubmitState>({ kind: "idle" });
   const [webhooks, setWebhooks] = useState<IndexerWebhook[] | null>(null);
+  const [tests, setTests] = useState<Record<string, WebhookTestState>>({});
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
 
   const indexerAvailable = indexer !== null;

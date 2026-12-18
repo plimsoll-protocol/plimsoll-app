@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ago } from "@plimsoll/sdk";
+import { PROTOCOL_VERSION, ago } from "@plimsoll/sdk";
 import { assetFromSearch } from "@/lib/asset-query";
 import { config, explorer } from "@/lib/config";
 import { loadIndexerStatus, type IndexerStatus } from "@/lib/data";
@@ -275,7 +275,14 @@ export function Footer({ status }: { status?: IndexerStatus | null }) {
       <div className="wrap">
         <span>
           Plimsoll — reserve coverage for Stellar-issued assets. Unaudited software on{" "}
-          {config.networkName}.
+          {config.networkName}.{" "}
+          <span
+            title={`Deployed contract version v${PROTOCOL_VERSION}`}
+            aria-label={`Protocol version ${PROTOCOL_VERSION}`}
+            style={{ opacity: 0.6, fontSize: "0.85em" }}
+          >
+            v{PROTOCOL_VERSION}
+          </span>
         </span>
         <IndexerStatusIndicator status={status} />
         <span className="row">
