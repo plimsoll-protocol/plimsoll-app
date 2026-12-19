@@ -26,6 +26,39 @@ npm install @plimsoll/sdk
 - Amounts are `bigint` in smallest units (7 decimals for classic assets).
   Convert to text only for display, with `formatUnits`.
 
+## Command line
+
+`@plimsoll/sdk` installs a `plimsoll` command. It reads and submits through
+the testnet deployment by default and never asks for a secret key.
+
+```bash
+# Coverage for an asset: a SAC address, or PUSD, USDC or QUSD on testnet.
+npx plimsoll coverage PUSD
+npx plimsoll coverage PUSD --tier issuer-signed --json
+
+# Check a reporter's registry entry.
+npx plimsoll reporter GBIE3ANCRVCBWETUZXWYKRMP27LQVJHX757XXAQUT3LYHVTNFPPPXEY4
+
+# Prepare a reserve report (prints unsigned XDR).
+npx plimsoll report --reporter G... --asset PUSD --amount 1020000 \
+  --doc reserves.pdf --doc-uri https://example.com/reserves.pdf > report.xdr
+
+# Sign report.xdr with a wallet or the Stellar CLI, then submit it.
+npx plimsoll submit --file signed.xdr
+```
+
+`report` takes `--doc <file>` to hash a local file or `--doc-hash <64-hex>`
+for a known sha256. `--amount` is in whole asset units (7 decimals).
+`--as-of` accepts Unix seconds or an ISO date and defaults to now.
+`submit` takes the signed XDR as an argument, with `--file <path>`, or from
+stdin with `-`. Every command accepts `--json` and exits 0 on success, 1 when
+the command fails and 2 for invalid usage. The network options `--rpc-url`,
+`--passphrase`, `--coverage-ledger` and `--reporter-registry` override the
+environment variables `PLIMSOLL_RPC_URL`, `PLIMSOLL_NETWORK_PASSPHRASE`,
+`PLIMSOLL_COVERAGE_LEDGER_ID` and `PLIMSOLL_REPORTER_REGISTRY_ID`.
+
+Run `npx plimsoll help` for the full list.
+
 ## Read coverage from the contracts
 
 `coverage` returns the ratio the coverage ledger computes; `isCovered` is the

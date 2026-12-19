@@ -20,6 +20,27 @@ bpsToPercent(cov!.bps);        // "102.00%"
 formatUnits(cov!.reserves);    // "1,020,000"
 ```
 
+## Command line
+
+The package installs a `plimsoll` command. It reads and submits through the
+testnet deployment by default and never asks for a secret key.
+
+```bash
+npx plimsoll coverage PUSD [--tier transcribed|issuer-signed|auditor-signed] [--json]
+npx plimsoll reporter <G...> [--json]
+npx plimsoll report --reporter <G...> --asset <sac|code> --amount <units> \
+  (--doc <file> | --doc-hash <64-hex>) --doc-uri <uri> [--as-of <time>] [--json]
+npx plimsoll submit <xdr | -> [--json]
+npx plimsoll submit --file <path> [--json]
+```
+
+`report` prints an unsigned `post_reserve` transaction. Sign it with a wallet
+or the Stellar CLI, then pass the signed XDR to `submit`. `--amount` is in
+whole asset units and is converted to 7 decimals. Exit codes: 0 success, 1
+command failed, 2 invalid usage. Network flags (`--rpc-url`, `--passphrase`,
+`--coverage-ledger`, `--reporter-registry`) override the `PLIMSOLL_*`
+environment variables.
+
 ## Reference
 
 ### `PlimsollContracts`
