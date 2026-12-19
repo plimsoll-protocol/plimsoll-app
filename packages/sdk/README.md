@@ -90,6 +90,10 @@ To estimate resource fees before signing, use `estimateFee(operation)` or
 `plimsoll.estimateFee(operation)`, which returns the fee in stroops or `0` on
 simulation failure.
 
+To preview a ratio without a contract call, `computeCoverageBps(reserves, supply)`
+returns it in basis points as a `bigint`, rounded down, and `0n` when the supply
+is zero.
+
 ## Query the indexer
 
 The indexer serves every listed asset, its reports and its history in one

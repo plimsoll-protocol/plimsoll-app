@@ -150,6 +150,7 @@ const revokeXdr = await plimsoll.prepareRevoke(admin, reporter);
 | `formatUnits(10200000000000n)` | `"1,020,000"` |
 | `parseUnits("1.5")` | `15000000n` |
 | `bpsToPercent(9990)` | `"99.90%"` |
+| `computeCoverageBps(1020000n, 1000000n)` | `10200n`; `0n` when supply is 0 |
 | `coverageStatus(bps, ages, maxAgeSeconds?, minBps?)` | `"covered" \| "under" \| "stale" \| "unknown"` |
 | `DEFAULT_MAX_AGE_SECONDS` | freshness default, 7 days |
 | `DEFAULT_MIN_BPS` | ratio default, 10,000 (100%) |

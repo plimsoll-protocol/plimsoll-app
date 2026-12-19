@@ -13,6 +13,7 @@ import {
   ago,
   bpsToPercent,
   bytes32,
+  computeCoverageBps,
   coverageStatus,
   decodeCoverage,
   decodeReport,
@@ -50,6 +51,35 @@ describe("format", () => {
     expect(bpsToPercent(10_200)).toBe("102.00%");
     expect(bpsToPercent(9_999)).toBe("99.99%");
     expect(bpsToPercent(NOTHING_OWED_BPS)).toBeNull();
+  });
+
+  it("computes coverage in basis points", () => {
+    expect(computeCoverageBps(1_020_000n, 1_000_000n)).toBe(10_200n);
+    expect(computeCoverageBps(1_000_000n, 1_000_000n)).toBe(10_000n);
+    expect(computeCoverageBps(0n, 1_000_000n)).toBe(0n);
+  });
+
+  it("computes zero coverage when the supply is zero", () => {
+    expect(computeCoverageBps(0n, 0n)).toBe(0n);
+    expect(computeCoverageBps(1_000_000n, 0n)).toBe(0n);
+  });
+
+  it("rounds coverage down, so a shortfall never reads as fully backed", () => {
+    expect(computeCoverageBps(9_999_999n, 10_000_000n)).toBe(9_999n);
+    expect(computeCoverageBps(1n, 10_000n)).toBe(1n);
+    expect(computeCoverageBps(1n, 10_001n)).toBe(0n);
+  });
+
+  it("computes coverage exactly at the largest i128 amounts", () => {
+    const max = 2n ** 127n - 1n;
+    expect(computeCoverageBps(max, max)).toBe(10_000n);
+    expect(computeCoverageBps(max - 1n, max)).toBe(9_999n);
+    expect(computeCoverageBps(max, 1n)).toBe(max * 10_000n);
+  });
+
+  it("refuses negative amounts", () => {
+    expect(() => computeCoverageBps(-1n, 1n)).toThrow(RangeError);
+    expect(() => computeCoverageBps(1n, -1n)).toThrow(RangeError);
   });
 
   it("classifies status", () => {
