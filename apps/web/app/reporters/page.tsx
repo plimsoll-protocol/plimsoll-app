@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ago, shortAddress, type IndexerReporter } from "@plimsoll/sdk";
 import { Breadcrumb } from "@/components/Breadcrumb";
+import { ReporterMap } from "@/components/ReporterMap";
 import { Skeleton, nowSecs } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporters } from "@/lib/data";
@@ -406,6 +407,10 @@ export default function ReportersPage() {
             Clear filters
           </button>
         </div>
+      ) : null}
+
+      {reporters && reporters.length > 0 && filtered.length > 0 ? (
+        <ReporterMap reporters={filtered} />
       ) : null}
 
       {groups.map((group) => (

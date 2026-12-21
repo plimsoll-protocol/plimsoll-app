@@ -115,6 +115,10 @@ const ok = await plimsoll.isCovered(TESTNET.assets.PUSD.sac, 10_000, 7 * 86_400,
 | `NEXT_PUBLIC_CHAIN_ASSETS` | PUSD,USDC SACs | Assets shown when reading from chain |
 | `NEXT_PUBLIC_EXPLORER_URL` | Stellar Expert for the network passphrase | Explorer links |
 | `NEXT_PUBLIC_BASE_PATH` | empty | Set to `/plimsoll-app` for GitHub Pages |
+| `NEXT_PUBLIC_ANNOUNCEMENT` | empty | Protocol-wide banner message; empty hides the banner |
+| `NEXT_PUBLIC_ANNOUNCEMENT_VARIANT` | `info` | Banner style: `info`, `warning` or `critical` |
+| `NEXT_PUBLIC_ANNOUNCEMENT_HREF` | empty | Optional http(s) link shown with the announcement |
+| `NEXT_PUBLIC_ANNOUNCEMENT_LINK_LABEL` | `Read more` | Link text for the announcement link |
 
 ## Contributing
 

@@ -132,6 +132,11 @@ export interface IndexerReporter {
    * registry build without it, omits the field.
    */
   reputation?: number;
+  /**
+   * Reporter's country, as an ISO 3166-1 alpha-2 code (for example "US") or a
+   * country name. Optional: absent unless the reporter published a location.
+   */
+  country?: string;
 }
 
 export interface IndexerNetwork {
