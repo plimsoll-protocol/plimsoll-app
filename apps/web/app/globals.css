@@ -547,6 +547,8 @@ main {
 .grid {
   display: grid;
   gap: var(--space-4);
+  width: 100%;
+  max-width: 100%;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
 }
 .grid > *,
@@ -561,12 +563,15 @@ main {
 }
 .asset-card {
   position: relative;
+  min-width: 0;
+  max-width: 100%;
   transition: border-color 0.15s;
 }
 .asset-card-link {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
   color: inherit;
   text-decoration: none;
 }
@@ -601,6 +606,15 @@ main {
 .asset-head > .pill {
   flex: none;
   white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .asset-card .asset-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .asset-card .asset-head > * {
+    max-width: 100%;
+  }
 }
 .asset-code {
   font-size: 1.35rem;
