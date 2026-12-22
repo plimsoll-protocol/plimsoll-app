@@ -6,10 +6,7 @@ import { useEffect, useState } from "react";
 export const BACK_TO_TOP_THRESHOLD = 400;
 
 /** True when the page has scrolled far enough to offer the jump back to the top. */
-export function shouldShowBackToTop(
-  scrollY: number,
-  threshold = BACK_TO_TOP_THRESHOLD,
-): boolean {
+export function shouldShowBackToTop(scrollY: number, threshold = BACK_TO_TOP_THRESHOLD): boolean {
   return scrollY > threshold;
 }
 

@@ -1,11 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import {
-  BACK_TO_TOP_THRESHOLD,
-  BackToTop,
-  shouldShowBackToTop,
-} from "../components/BackToTop";
+import { BACK_TO_TOP_THRESHOLD, BackToTop, shouldShowBackToTop } from "../components/BackToTop";
 
 describe("shouldShowBackToTop", () => {
   it("stays hidden at the top of the page", () => {

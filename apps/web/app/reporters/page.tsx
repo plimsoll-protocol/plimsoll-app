@@ -189,11 +189,7 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
                   >
                     {shortAddress(reporter.address, 8)}
                   </a>{" "}
-                  <CopyButton
-                    value={reporter.address}
-                    label="reporter address"
-                    variant="icon"
-                  />
+                  <CopyButton value={reporter.address} label="reporter address" variant="icon" />
                 </td>
                 {hasExtended ? (
                   <>

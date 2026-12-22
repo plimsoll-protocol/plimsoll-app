@@ -167,7 +167,10 @@ function ShareContent() {
         <Link href={`/asset/?sac=${encodeURIComponent(sac)}`} className="button secondary">
           Full asset page →
         </Link>
-        <CopyButton value={typeof window === "undefined" ? "" : window.location.href} label="share link" />
+        <CopyButton
+          value={typeof window === "undefined" ? "" : window.location.href}
+          label="share link"
+        />
       </div>
 
       <p className="sub mt" style={{ fontSize: "0.82rem" }}>

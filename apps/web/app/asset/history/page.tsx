@@ -194,11 +194,7 @@ function HistoryDetail() {
                     </td>
                     <td className="mono" style={{ fontSize: "0.82rem" }}>
                       {row.reporter.slice(0, 8)}…{row.reporter.slice(-4)}{" "}
-                      <CopyButton
-                        value={row.reporter}
-                        label="reporter address"
-                        variant="icon"
-                      />
+                      <CopyButton value={row.reporter} label="reporter address" variant="icon" />
                     </td>
                     <td>
                       {row.docUri.startsWith("https://") || row.docUri.startsWith("http://") ? (

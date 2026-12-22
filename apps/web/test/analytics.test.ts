@@ -2,11 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Tier, type IndexerAsset, type IndexerReport } from "@plimsoll/sdk";
-import {
-  buildProtocolAnalytics,
-  latestReserves,
-  uniqueReportersOverTime,
-} from "../lib/analytics";
+import { buildProtocolAnalytics, latestReserves, uniqueReportersOverTime } from "../lib/analytics";
 import { ReporterGrowthChart } from "../components/ReporterGrowthChart";
 
 const report = (over: Partial<IndexerReport> = {}): IndexerReport => ({

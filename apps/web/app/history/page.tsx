@@ -206,8 +206,7 @@ export default function HistoryPage() {
             <div>
               <div className="eyebrow">Connected wallet</div>
               <p className="mono" style={{ wordBreak: "break-all" }}>
-                {address}{" "}
-                <CopyButton value={address} label="wallet address" variant="icon" />
+                {address} <CopyButton value={address} label="wallet address" variant="icon" />
               </p>
             </div>
             <div className="row">

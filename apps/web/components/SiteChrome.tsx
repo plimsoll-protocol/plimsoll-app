@@ -152,17 +152,6 @@ export function Header() {
           ) : null}
         </form>
         <SearchPalette />
-        <button
-          ref={button}
-          type="button"
-          className="nav-toggle secondary"
-          aria-expanded={open}
-          aria-controls="site-nav"
-          onClick={() => setOpen((o) => !o)}
-        >
-          {open ? "Close" : "Menu"}
-          <span className="sr-only"> navigation</span>
-        </button>
         <div className="header-actions">
           <ThemeToggle />
           <button
