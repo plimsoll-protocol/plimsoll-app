@@ -937,8 +937,8 @@ function SupplySection({
         <a className="mono" href={explorer.account(poster)} target="_blank" rel="noreferrer">
           {shortAddress(poster)}
         </a>{" "}
-        <CopyButton value={poster} label="supply poster address" variant="icon" />. Breakdown hash <code className="break">{hash}</code>{" "}
-        <CopyButton value={hash} label="breakdown hash" />
+        <CopyButton value={poster} label="supply poster address" variant="icon" />. Breakdown hash{" "}
+        <code className="break">{hash}</code> <CopyButton value={hash} label="breakdown hash" />
       </p>
       {breakdown ? (
         <div className="table-wrap">

@@ -42,16 +42,16 @@ export default function AnalyticsPage() {
       <div className="eyebrow">Protocol analytics</div>
       <h1 style={{ margin: 0 }}>Coverage posted over time</h1>
       <p className="sub" style={{ maxWidth: 680 }}>
-        How much reserve coverage has been posted on {config.networkName}, how many reports it
-        took, and how many distinct reporters have signed them. Read from the Plimsoll indexer.
+        How much reserve coverage has been posted on {config.networkName}, how many reports it took,
+        and how many distinct reporters have signed them. Read from the Plimsoll indexer.
       </p>
 
       {noIndexer ? (
         <div className="notice notice-info mt">
           <p>
-            Protocol analytics needs the Plimsoll indexer. The coverage ledger keeps only the
-            latest report per tier for each asset, so the chain cannot rebuild the history this
-            page charts.
+            Protocol analytics needs the Plimsoll indexer. The coverage ledger keeps only the latest
+            report per tier for each asset, so the chain cannot rebuild the history this page
+            charts.
           </p>
           <p>
             Set <code>NEXT_PUBLIC_INDEXER_URL</code> to an indexer&apos;s base URL and rebuild the
