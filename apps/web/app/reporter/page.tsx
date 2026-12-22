@@ -217,7 +217,8 @@ function ReporterProfile({ address }: { address: string }) {
                       <th scope="row">
                         <Link href={`/asset/?sac=${row.sac}`}>
                           {row.code ?? <span className="mono">{shortAddress(row.sac, 6)}</span>}
-                        </Link>
+                        </Link>{" "}
+                        <CopyButton value={row.sac} label="asset contract id" variant="icon" />
                         {row.code ? (
                           <div className="sub mono">{shortAddress(row.sac, 6)}</div>
                         ) : null}

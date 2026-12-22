@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { ago, bpsToPercent, formatUnits, tierLabel, shortAddress, type Tier } from "@plimsoll/sdk";
 import { Breadcrumb } from "@/components/Breadcrumb";
-import { Skeleton, PlimsollMark, nowSecs } from "@/components/ui";
+import { CopyButton, Skeleton, PlimsollMark, nowSecs } from "@/components/ui";
 import { loadAsset, type AssetView } from "@/lib/data";
 import styles from "./certificate.module.css";
 
@@ -105,7 +105,12 @@ function CertificateDetail() {
             </div>
             <div className={styles.dlRow}>
               <dt>Issuer</dt>
-              <dd className="mono">{asset.issuer}</dd>
+              <dd className="mono">
+                {asset.issuer}{" "}
+                <span className="no-print">
+                  <CopyButton value={asset.issuer} label="issuer address" variant="icon" />
+                </span>
+              </dd>
             </div>
             {asset.toml?.org_name ? (
               <div className={styles.dlRow}>
@@ -122,7 +127,10 @@ function CertificateDetail() {
             <div className={styles.dlRow}>
               <dt>SAC address</dt>
               <dd className="mono" style={{ wordBreak: "break-all" }}>
-                {asset.sac}
+                {asset.sac}{" "}
+                <span className="no-print">
+                  <CopyButton value={asset.sac} label="asset contract id" variant="icon" />
+                </span>
               </dd>
             </div>
           </dl>
@@ -183,13 +191,23 @@ function CertificateDetail() {
               <div className={styles.dlRow}>
                 <dt>Reporter (full)</dt>
                 <dd className="mono" style={{ wordBreak: "break-all" }}>
-                  {bestReport.reporter}
+                  {bestReport.reporter}{" "}
+                  <span className="no-print">
+                    <CopyButton
+                      value={bestReport.reporter}
+                      label="reporter address"
+                      variant="icon"
+                    />
+                  </span>
                 </dd>
               </div>
               <div className={styles.dlRow}>
                 <dt>Document hash (SHA-256)</dt>
                 <dd className="mono" style={{ wordBreak: "break-all" }}>
-                  {bestReport.docHash}
+                  {bestReport.docHash}{" "}
+                  <span className="no-print">
+                    <CopyButton value={bestReport.docHash} label="document hash" variant="icon" />
+                  </span>
                 </dd>
               </div>
               {bestReport.docUri ? (

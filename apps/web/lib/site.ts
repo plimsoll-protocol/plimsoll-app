@@ -15,6 +15,7 @@ export const PUBLIC_ROUTES = [
   "/integrate/",
   "/list/",
   "/mainnet/",
+  "/analytics/",
   "/report/",
   "/reporter/",
   "/reporters/",

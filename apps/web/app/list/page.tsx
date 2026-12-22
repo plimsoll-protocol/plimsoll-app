@@ -13,6 +13,7 @@ import {
 } from "@plimsoll/sdk";
 import { config, explorer } from "@/lib/config";
 import { contracts, loadAssets } from "@/lib/data";
+import { CopyButton } from "@/components/ui";
 import { unissuedWarning } from "@/lib/watch";
 import { connectWallet, signXdr } from "@/lib/wallet";
 
@@ -180,7 +181,8 @@ export default function ListPage() {
         ) : null}
         {valid ? (
           <p className="sub">
-            Asset contract on {config.networkName}: <code className="break">{sac}</code>
+            Asset contract on {config.networkName}: <code className="break">{sac}</code>{" "}
+            <CopyButton value={sac} label="asset contract id" variant="icon" />
           </p>
         ) : null}
         <div>
@@ -202,7 +204,8 @@ export default function ListPage() {
                 {" · "}
                 <a href={explorer.tx(step.hash)} target="_blank" rel="noreferrer">
                   transaction
-                </a>
+                </a>{" "}
+                <CopyButton value={step.hash} label="transaction hash" variant="icon" />
               </>
             ) : null}
           </p>

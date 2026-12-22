@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Tier, bpsToPercent, formatUnits, tierLabel } from "@plimsoll/sdk";
+import { CopyButton } from "./ui";
 
 export interface DisputedReportDetails {
   reporter: string;
@@ -108,7 +109,8 @@ export function DisputeConfirmModal({
                   `${report.reporter.slice(0, 6)}…${report.reporter.slice(-5)}`
                 ) : (
                   report.reporter
-                )}
+                )}{" "}
+                <CopyButton value={report.reporter} label="reporter address" variant="icon" />
               </dd>
             </div>
 

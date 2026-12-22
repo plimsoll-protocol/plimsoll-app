@@ -588,9 +588,12 @@ function AssetContent({ query }: { query: ReturnType<typeof assetFromSearch> }) 
 function Provenance({ view }: { view: { txHash?: string; origin: Origin } }) {
   if (view.txHash) {
     return (
-      <a href={explorer.tx(view.txHash)} target="_blank" rel="noreferrer">
-        transaction
-      </a>
+      <>
+        <a href={explorer.tx(view.txHash)} target="_blank" rel="noreferrer">
+          transaction
+        </a>{" "}
+        <CopyButton value={view.txHash} label="transaction hash" variant="icon" />
+      </>
     );
   }
   if (view.origin === "chain") return <>read from contract state, no transaction recorded</>;
@@ -932,8 +935,8 @@ function SupplySection({
         Posted by {posterName ? `${posterName}, ` : null}
         <a className="mono" href={explorer.account(poster)} target="_blank" rel="noreferrer">
           {shortAddress(poster)}
-        </a>
-        . Breakdown hash <code className="break">{hash}</code>{" "}
+        </a>{" "}
+        <CopyButton value={poster} label="supply poster address" variant="icon" />. Breakdown hash <code className="break">{hash}</code>{" "}
         <CopyButton value={hash} label="breakdown hash" />
       </p>
       {breakdown ? (

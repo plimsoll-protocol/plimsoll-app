@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ago, shortAddress, Tier, tierLabel } from "@plimsoll/sdk";
-import { Skeleton, Stat, nowSecs } from "@/components/ui";
+import { CopyButton, Skeleton, Stat, nowSecs } from "@/components/ui";
 import { explorer } from "@/lib/config";
 import { indexer, loadReporterNames } from "@/lib/data";
 import { loadReporterReports } from "@/lib/reporter-data";
@@ -93,7 +93,8 @@ export default function ReporterAnalyticsClient({ address }: { address: string }
           <p className="sub">
             <Link href={explorer.account(address)} target="_blank" rel="noreferrer">
               View on explorer
-            </Link>
+            </Link>{" "}
+            <CopyButton value={address} label="reporter address" variant="icon" />
           </p>
         </div>
         <div className="row">
