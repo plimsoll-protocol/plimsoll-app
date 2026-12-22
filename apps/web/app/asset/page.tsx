@@ -63,6 +63,7 @@ import { RefreshControls } from "@/components/RefreshControls";
 import { HistoryChart, type HistoryPoint } from "@/components/HistoryChart";
 import {
   addWatch,
+  coverageDroppedBelow,
   isWatching,
   notifyIfUnder,
   removeWatch,
@@ -1215,15 +1216,30 @@ function WatchButton({ sac, code, bps, status }: WatchButtonProps) {
     if (typeof window === "undefined") return false;
     return isWatching(sac);
   });
+  const [notice, setNotice] = useState<string | null>(null);
+  const previousStatus = useRef<WatchButtonProps["status"] | undefined>(undefined);
+
+  useEffect(() => {
+    if (watching && coverageDroppedBelow(previousStatus.current, status) && bps != null) {
+      notifyIfUnder(sac, code, bps, status);
+    }
+    previousStatus.current = status;
+  }, [watching, sac, code, bps, status]);
 
   const toggle = useCallback(async () => {
     if (watching) {
       removeWatch(sac);
       setWatching(false);
+      setNotice("Removed from your browser watchlist.");
     } else {
       const granted = await requestNotificationPermission();
       addWatch({ sac, code, thresholdBps: 10_000 });
       setWatching(true);
+      setNotice(
+        granted
+          ? "Added to your browser watchlist. You will be notified when coverage falls below 100%."
+          : "Added to your browser watchlist, but browser notifications are unavailable or blocked.",
+      );
       if (granted && bps != null) {
         notifyIfUnder(sac, code, bps, status);
       }
@@ -1231,19 +1247,26 @@ function WatchButton({ sac, code, bps, status }: WatchButtonProps) {
   }, [watching, sac, code, bps, status]);
 
   return (
-    <button
-      type="button"
-      className="secondary"
-      onClick={() => void toggle()}
-      aria-pressed={watching}
-      style={{ marginBottom: 8 }}
-      title={
-        watching
-          ? "Remove from watchlist"
-          : "Watch this asset — get a browser notification when coverage drops below 100%"
-      }
-    >
-      {watching ? "★ Watching" : "☆ Watch"}
-    </button>
+    <>
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => void toggle()}
+        aria-pressed={watching}
+        style={{ marginBottom: 8 }}
+        title={
+          watching
+            ? "Remove from watchlist"
+            : "Watch this asset — get a browser notification when coverage drops below 100%"
+        }
+      >
+        {watching ? "★ Watching" : "☆ Watch"}
+      </button>
+      {notice ? (
+        <p className="sub" role="status" aria-live="polite">
+          {notice}
+        </p>
+      ) : null}
+    </>
   );
 }

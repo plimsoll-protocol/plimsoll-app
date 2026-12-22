@@ -17,6 +17,14 @@ export interface WatchedAsset {
   addedAt: number;
 }
 
+/** True only when a previously non-under reading newly becomes under-backed. */
+export function coverageDroppedBelow(
+  previous: CoverageStatus | null | undefined,
+  current: CoverageStatus,
+): boolean {
+  return previous != null && previous !== "under" && current === "under";
+}
+
 const STORAGE_KEY = "plimsoll:watchlist:v1";
 
 function readStore(): WatchedAsset[] {
@@ -80,8 +88,12 @@ export async function requestNotificationPermission(): Promise<boolean> {
   if (typeof Notification === "undefined") return false;
   if (Notification.permission === "granted") return true;
   if (Notification.permission === "denied") return false;
-  const result = await Notification.requestPermission();
-  return result === "granted";
+  try {
+    const result = await Notification.requestPermission();
+    return result === "granted";
+  } catch {
+    return false;
+  }
 }
 
 /** Current browser notification permission state. */
