@@ -19,7 +19,9 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         </>
       ) : null}
       <main id="main-content" className={embedded ? "widget-main" : undefined} tabIndex={-1}>
-        <div className={embedded ? "widget-wrap" : "wrap"}>{children}</div>
+        <div key={pathname} className={embedded ? "widget-wrap" : "wrap page-transition"}>
+          {children}
+        </div>
       </main>
       {!embedded ? <Footer /> : null}
     </>
