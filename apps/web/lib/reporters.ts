@@ -82,6 +82,18 @@ export function isReporterRole(value: string): value is ReporterRole {
 }
 
 /**
+ * True for a registered auditor. Auditors are the only reporters that can sign
+ * Auditor-signed reserve reports, so their directory and report rows carry a
+ * verification badge.
+ */
+export function isAuditedReporter(role: ReporterRole | string | null | undefined): boolean {
+  return role === "auditor";
+}
+
+/** Alias for {@link isAuditedReporter}. */
+export const isVerifiedReporter = isAuditedReporter;
+
+/**
  * Split the registry into one group per role, in a fixed order so the page
  * does not reshuffle between loads. A role this build does not know (a newer
  * indexer) is skipped rather than shown without a heading.

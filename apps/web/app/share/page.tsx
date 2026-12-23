@@ -7,6 +7,7 @@ import { ago, bpsToPercent, formatUnits, shortAddress, tierLabel } from "@plimso
 import {
   CopyButton,
   Gauge,
+  ShareButton,
   Skeleton,
   StatusPill,
   TierPill,
@@ -170,6 +171,11 @@ function ShareContent() {
         <CopyButton
           value={typeof window === "undefined" ? "" : window.location.href}
           label="share link"
+        />
+        <ShareButton
+          title={`${asset.code} coverage · Plimsoll`}
+          text={`${asset.code} reserve coverage on Plimsoll`}
+          label="Share snapshot"
         />
       </div>
 

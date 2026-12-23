@@ -2,6 +2,7 @@ import {
   IndexerClient,
   IndexerError,
   PlimsollContracts,
+  Role,
   Tier,
   tierFromName,
   type IndexerAsset,
@@ -331,6 +332,14 @@ export async function loadAsset(sac: string): Promise<AssetView | null> {
  * once.
  */
 const nameCache = new Map<string, string | null>();
+const roleCache = new Map<string, IndexerReporter["role"] | null>();
+
+function roleFromEnum(role: Role | string | undefined): IndexerReporter["role"] | null {
+  if (role === Role.Auditor || role === "auditor") return "auditor";
+  if (role === Role.Transcriber || role === "transcriber") return "transcriber";
+  if (role === Role.SupplyPoster || role === "supply_poster") return "supply_poster";
+  return null;
+}
 
 export async function loadReporterNames(
   addresses: readonly string[],
@@ -343,7 +352,10 @@ export async function loadReporterNames(
       try {
         // One request covers every reporter, so ask once however many are missing.
         const all = await indexer.reporters();
-        for (const r of all) nameCache.set(r.address, r.name);
+        for (const r of all) {
+          nameCache.set(r.address, r.name);
+          roleCache.set(r.address, roleFromEnum(r.role));
+        }
         for (const a of missing) if (!nameCache.has(a)) nameCache.set(a, null);
       } catch (err) {
         logger.warn("Indexer unavailable, reading reporter names from chain", err);
@@ -355,6 +367,7 @@ export async function loadReporterNames(
         try {
           const info = await contracts.getReporter(a);
           nameCache.set(a, info?.name ?? null);
+          roleCache.set(a, roleFromEnum(info?.role));
         } catch (err) {
           // Leave it uncached: a failed read is not evidence of no name.
           logger.warn(`Could not read the registry name for ${a}`, err);
@@ -369,4 +382,90 @@ export async function loadReporterNames(
     if (name) out.set(a, name);
   }
   return out;
+}
+
+/**
+ * Registry roles for reporter addresses, so report rows can show the
+ * verification badge of audited reporters. Uses the same short-lived cache as
+ * loadReporterNames; an absent entry is cached as null too.
+ */
+export async function loadReporterRoles(
+  addresses: readonly string[],
+): Promise<Map<string, IndexerReporter["role"]>> {
+  const wanted = [...new Set(addresses)].filter((a) => a.length > 0);
+  const missing = wanted.filter((a) => !roleCache.has(a));
+
+  if (missing.length > 0) {
+    if (indexer) {
+      try {
+        const all = await indexer.reporters();
+        for (const r of all) {
+          nameCache.set(r.address, r.name);
+          roleCache.set(r.address, roleFromEnum(r.role));
+        }
+        for (const a of missing) if (!roleCache.has(a)) roleCache.set(a, null);
+      } catch (err) {
+        logger.warn("Indexer unavailable, reading reporter roles from chain", err);
+      }
+    }
+    const stillMissing = missing.filter((a) => !roleCache.has(a));
+    await Promise.all(
+      stillMissing.map(async (a) => {
+        try {
+          const info = await contracts.getReporter(a);
+          roleCache.set(a, roleFromEnum(info?.role));
+          if (info?.name) nameCache.set(a, info.name);
+        } catch (err) {
+          logger.warn(`Could not read the registry role for ${a}`, err);
+        }
+      }),
+    );
+  }
+
+  const out = new Map<string, IndexerReporter["role"]>();
+  for (const a of wanted) {
+    const role = roleCache.get(a);
+    if (role) out.set(a, role);
+  }
+  return out;
+}
+
+export interface SparklineHistoryPoint {
+  t: number;
+  bps: number;
+}
+
+const sparklineCache = new Map<string, SparklineHistoryPoint[]>();
+
+/**
+ * Recent coverage points for compact list views. Uses the indexer's report
+ * history and the asset's current supply, and caches the result for the life
+ * of the page. Returns an empty list when no indexer or supply is available,
+ * so a list view can silently omit the sparkline.
+ */
+export async function loadCoverageSparkline(
+  sac: string,
+  supply: bigint | null,
+  limit = 20,
+): Promise<SparklineHistoryPoint[]> {
+  if (!indexer || !supply || supply <= 0n) return [];
+  const cached = sparklineCache.get(sac);
+  if (cached) return cached;
+  try {
+    const reports = await indexer.reportHistory(sac, limit);
+    const pts = reports
+      .map((r): SparklineHistoryPoint => {
+        const reserves = BigInt(r.amount);
+        const bps = Math.min(Number((reserves * 10_000n) / supply), 65535);
+        const parsed = Date.parse(r.posted_at);
+        return { t: Number.isNaN(parsed) ? 0 : Math.floor(parsed / 1000), bps };
+      })
+      .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.bps))
+      .sort((a, b) => a.t - b.t);
+    sparklineCache.set(sac, pts);
+    return pts;
+  } catch (err) {
+    logger.warn(`Could not load coverage history for ${sac}`, err);
+    return [];
+  }
 }

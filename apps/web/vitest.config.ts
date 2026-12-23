@@ -9,6 +9,7 @@ export default defineConfig({
       "@plimsoll/sdk": root("../../packages/sdk/src/index.ts"),
       "@": root("."),
       "next/navigation": root("test/__mocks__/next-navigation.ts"),
+      "next/font/local": root("test/__mocks__/next-font-local.ts"),
     },
   },
   test: { include: ["test/**/*.test.ts"] },

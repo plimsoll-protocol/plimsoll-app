@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AssetCard } from "@/components/AssetCard";
+import type { SparklinePoint } from "@/components/CoverageSparkline";
 import { VirtualizedAssetGrid } from "@/components/VirtualizedAssetGrid";
 import { CoverageLegend, Skeleton, TierLegend, nowSecs } from "@/components/ui";
 import { RefreshControls } from "@/components/RefreshControls";
@@ -15,7 +16,7 @@ import {
   toggleSelection,
 } from "@/lib/compare";
 import { config } from "@/lib/config";
-import { loadAssets, loadAsset, type AssetView } from "@/lib/data";
+import { loadAssets, loadAsset, loadCoverageSparkline, type AssetView } from "@/lib/data";
 import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { clearLastAsset, getLastAsset, attemptRestore } from "@/lib/session";
 import { Tier, tierLabel } from "@plimsoll/sdk";
@@ -117,6 +118,9 @@ function Dashboard() {
   );
 
   const [assets, setAssets] = useState<AssetView[] | null>(null);
+  const [sparklines, setSparklines] = useState<ReadonlyMap<string, readonly SparklinePoint[]>>(
+    new Map(),
+  );
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(nowSecs());
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
@@ -145,6 +149,28 @@ function Dashboard() {
   }, []);
 
   const { refresh } = useAutoRefresh(fetch, intervalValue);
+
+  useEffect(() => {
+    if (!assets || assets.length === 0) return;
+    let cancelled = false;
+    // Compact card trends are a nice-to-have; bound the work and ignore failures.
+    const targets = assets.slice(0, 60);
+    Promise.all(
+      targets.map(async (a) => {
+        const supply = a.coverage?.supply ?? a.supply?.amount ?? null;
+        const points = await loadCoverageSparkline(a.sac, supply);
+        return [a.sac, points] as const;
+      }),
+    )
+      .then((pairs) => {
+        if (cancelled) return;
+        setSparklines(new Map(pairs.filter(([, points]) => points.length > 1)));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [assets]);
 
   const handleSearch = (value: string) => {
     setQuery(value);
@@ -310,6 +336,7 @@ function Dashboard() {
                 <AssetCard
                   asset={a}
                   now={now}
+                  sparkline={sparklines.get(a.sac)}
                   selection={{
                     checked: selected.includes(a.sac),
                     disabled: full && !selected.includes(a.sac),
@@ -336,6 +363,7 @@ function Dashboard() {
                   key={a.sac}
                   asset={a}
                   now={now}
+                  sparkline={sparklines.get(a.sac)}
                   selection={{
                     checked: selected.includes(a.sac),
                     disabled: full && !selected.includes(a.sac),

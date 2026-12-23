@@ -5,7 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ago, shortAddress, type IndexerReporter } from "@plimsoll/sdk";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { CsvExportButton } from "@/components/CsvExportButton";
-import { CopyButton, Skeleton, nowSecs } from "@/components/ui";
+import {
+  CopyButton,
+  ReporterVerificationBadge,
+  Skeleton,
+  nowSecs,
+} from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporters } from "@/lib/data";
 import { reporterHref } from "@/lib/reporter-profile";
@@ -221,7 +226,8 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
                 <td>
                   <Link href={reporterHref(reporter.address)}>
                     {reporter.name || shortAddress(reporter.address, 6)}
-                  </Link>
+                  </Link>{" "}
+                  <ReporterVerificationBadge role={reporter.role} />
                 </td>
                 <td>
                   <a

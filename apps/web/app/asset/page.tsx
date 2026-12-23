@@ -27,6 +27,8 @@ import {
   DisputeConfirmModal,
   Gauge,
   HashVerificationStatus,
+  ReporterVerificationBadge,
+  ShareButton,
   Skeleton,
   Stat,
   StatusDot,
@@ -48,6 +50,7 @@ import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { connectWallet, signXdr } from "@/lib/wallet";
 import { logger } from "@/lib/logger";
 import { reporterHref } from "@/lib/reporter-profile";
+import type { ReporterRole } from "@/lib/reporters";
 import { embedCode } from "@/lib/badge";
 import { RECONCILE_DOCS, reconcileSummary, reconcileTime } from "@/lib/reconcile";
 import { setLastAsset } from "@/lib/session";
@@ -56,6 +59,7 @@ import {
   indexer,
   loadAsset,
   loadReporterNames,
+  loadReporterRoles,
   type AssetView,
   type Origin,
   type ReportView,
@@ -132,6 +136,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
   const sac = query.ok ? query.sac : "";
   const [assetState, setAsset] = useState<AssetView | null | undefined>(undefined);
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [roles, setRoles] = useState<ReadonlyMap<string, ReporterRole>>(new Map());
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
   const [history, setHistory] = useState<HistoryPoint[] | null>(null);
   const [disputeReport, setDisputeReport] = useState<DisputedReportDetails | null>(null);
@@ -213,6 +218,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
     if (a.supply) addresses.push(a.supply.poster);
     try {
       setNames(await loadReporterNames(addresses));
+      setRoles(await loadReporterRoles(addresses));
     } catch (e: unknown) {
       logger.warn("Could not load reporter names", e);
     }
@@ -396,8 +402,13 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
               className="button secondary"
               style={{ padding: "6px 12px", fontSize: "0.85rem" }}
             >
-              Share ↗
+              Snapshot ↗
             </Link>
+            <ShareButton
+              title={`${asset.code} reserve coverage · Plimsoll`}
+              text={`${asset.code} reserve coverage on Plimsoll`}
+              label="Share"
+            />
             <button
               type="button"
               className="secondary"
@@ -545,6 +556,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
                     issuer={asset.issuer}
                     now={now}
                     name={names.get(p.reporter)}
+                    role={roles.get(p.reporter)}
                   />
                 ));
               if (r) {
@@ -556,6 +568,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
                     issuer={asset.issuer}
                     now={now}
                     name={names.get(r.reporter)}
+                    role={roles.get(r.reporter)}
                     onDispute={(rep, bps) => {
                       setDisputeNotice(null);
                       setDisputeError(null);
@@ -665,6 +678,7 @@ function ReportRow({
   issuer,
   now,
   name,
+  role,
   onDispute,
   pending = false,
 }: {
@@ -673,6 +687,7 @@ function ReportRow({
   issuer: string;
   now: number;
   name?: string;
+  role?: ReporterRole;
   onDispute?: (report: ReportView, bps: number) => void;
   /** Signed by this browser, not yet confirmed by the indexer. */
   pending?: boolean;
@@ -703,7 +718,12 @@ function ReportRow({
             so it has no name here and keeps the note it always had. */}
         {name ? (
           <div>
-            <Link href={reporterHref(report.reporter)}>{name}</Link>
+            <Link href={reporterHref(report.reporter)}>{name}</Link>{" "}
+            <ReporterVerificationBadge role={role} />
+          </div>
+        ) : role === "auditor" ? (
+          <div>
+            <ReporterVerificationBadge role={role} />
           </div>
         ) : null}
         <a

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ago, formatUnits, shortAddress } from "@plimsoll/sdk";
 import type { AssetView } from "@/lib/data";
 import { Gauge, StatusDot, StatusPill, TierPill, ratioText, statusOf } from "./ui";
+import { CoverageSparkline, type SparklinePoint } from "./CoverageSparkline";
 import { QuickActionsMenu } from "./QuickActionsMenu";
 
 export interface AssetSelection {
@@ -15,10 +16,13 @@ export function AssetCard({
   asset,
   now,
   selection,
+  sparkline,
 }: {
   asset: AssetView;
   now: number;
   selection?: AssetSelection;
+  /** Recent coverage points shown as a compact trend line. */
+  sparkline?: readonly SparklinePoint[];
 }) {
   const c = asset.coverage;
   const status = statusOf(c?.bps, c?.reportAsOf, c?.supplyPostedAt, now);
@@ -37,6 +41,16 @@ export function AssetCard({
             <div className="ratio">{ratioText(c?.bps)}</div>
             <div className="sub">of circulating supply backed</div>
           </div>
+          {sparkline && sparkline.length > 1 ? (
+            <div className="asset-card-trend">
+              <CoverageSparkline
+                points={sparkline}
+                width={96}
+                height={26}
+                label={`${asset.code} coverage trend`}
+              />
+            </div>
+          ) : null}
           <Gauge bps={c?.bps} status={status} />
           <div className="spread sub">
             <span>
