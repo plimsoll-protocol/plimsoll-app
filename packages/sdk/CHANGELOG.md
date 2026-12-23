@@ -8,6 +8,8 @@ format of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `computeCoverageBps(reserves, supply)` returns the reserve/supply ratio in
+  basis points, rounded down, for previewing coverage without a contract call.
 - `IndexerClient.reconcileStatus(sac?)` reads `GET /v1/reconcile`, the last run
   of the indexer's state reconciler, optionally for one asset. A `404` from an
   indexer without the endpoint resolves to `null` rather than throwing.
