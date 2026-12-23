@@ -78,6 +78,25 @@ function SortTh({
 function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
   const [sortKey, setSortKey] = useState<InTableSort>("name");
   const [sortDir, setSortDir] = useState<SortDirection>("asc");
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    reporter: IndexerReporter;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setContextMenu(null);
+    };
+    const onClick = () => setContextMenu(null);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [contextMenu]);
 
   const hasExtended = group.reporters.some(
     (r) =>
@@ -217,6 +236,10 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
                 key={reporter.address}
                 aria-rowindex={windowed ? first + index + 2 : undefined}
                 className={windowed ? "virtualized-reporter-row" : undefined}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setContextMenu({ x: event.clientX, y: event.clientY, reporter });
+                }}
               >
                 <td>
                   <Link href={reporterHref(reporter.address)}>
@@ -271,6 +294,37 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
           ) : null}
         </tbody>
       </table>
+      {contextMenu ? (
+        <div
+          role="menu"
+          aria-label="Reporter actions"
+          className="context-menu"
+          style={{ position: "fixed", top: contextMenu.y, left: contextMenu.x, zIndex: 1000 }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              window.location.assign(reporterHref(contextMenu.reporter.address));
+              setContextMenu(null);
+            }}
+          >
+            View reporter
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              void navigator.clipboard?.writeText(contextMenu.reporter.address);
+              setContextMenu(null);
+            }}
+          >
+            Copy address
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

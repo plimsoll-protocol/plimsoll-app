@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ago, formatUnits, shortAddress } from "@plimsoll/sdk";
 import type { AssetView } from "@/lib/data";
 import { Gauge, StatusDot, StatusPill, TierPill, ratioText, statusOf } from "./ui";
+import { ContextMenu } from "./ContextMenu";
 import { QuickActionsMenu } from "./QuickActionsMenu";
 
 export interface AssetSelection {
@@ -24,7 +25,30 @@ export function AssetCard({
   const status = statusOf(c?.bps, c?.reportAsOf, c?.supplyPostedAt, now);
 
   const card = (
-    <div className="card asset-card">
+    <ContextMenu
+      ariaLabel={`Actions for ${asset.code}`}
+      items={[
+        {
+          label: "View asset",
+          onClick: () => {
+            window.location.assign(`/asset/?sac=${encodeURIComponent(asset.sac)}`);
+          },
+        },
+        {
+          label: "Copy contract id",
+          onClick: () => {
+            void navigator.clipboard?.writeText(asset.sac);
+          },
+        },
+        {
+          label: "Open on explorer",
+          onClick: () => {
+            window.open(`/asset/?sac=${encodeURIComponent(asset.sac)}`, "_blank");
+          },
+        },
+      ]}
+    >
+      <div className="card asset-card">
       <Link href={`/asset/?sac=${asset.sac}`} className="asset-card-link">
         <div className="asset-head">
           <div>
@@ -57,6 +81,7 @@ export function AssetCard({
         <StatusPill status={status} />
       </div>
     </div>
+    </ContextMenu>
   );
 
   if (!selection) return card;

@@ -7,7 +7,7 @@ import { NOTHING_OWED_BPS, ago, shortAddress, type IndexerReporter } from "@plim
 import { CopyButton, Skeleton, TierPill, nowSecs, ratioText } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from "@/lib/data";
-import { isReporterRole } from "@/lib/reporters";
+import { isBannedReporter, isReporterRole } from "@/lib/reporters";
 import { paginate, reporterFromSearch } from "@/lib/reporter-profile";
 import { logger } from "@/lib/logger";
 
@@ -119,10 +119,22 @@ function ReporterProfile({ address }: { address: string }) {
           View on Stellar Expert
         </a>
       </p>
+      {entry && isBannedReporter(entry) ? (
+        <p className="notice notice-bad mt" role="alert">
+          This reporter has been banned or revoked by the registry admin and can no longer post
+          reserve reports. Historical reports remain visible.
+        </p>
+      ) : null}
       {entry === null && !noIndexer ? (
         <p className="notice notice-info mt">
           This address is not an active entry in the reporter registry on {config.networkName}. It
           may have been removed, or it may be an issuer signing its own reports.
+        </p>
+      ) : null}
+      {entry === null && !noIndexer && data !== undefined && (data?.assets?.length ?? 0) > 0 ? (
+        <p className="notice notice-bad mt" role="alert">
+          This address has posted reserve reports before but is no longer registered, so it may have
+          been banned or revoked by the registry admin.
         </p>
       ) : null}
 
