@@ -45,6 +45,22 @@ jobs:
       - name: Build web
         run: npm run build -w @plimsoll/web
 
+  deps:
+    name: unused dependencies
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Runs depcheck in the root, apps/web and packages/sdk, and fails when a
+      # declared dependency is unused or an imported package is not declared.
+      - name: Check for unused dependencies
+        run: npm run deps:check
+
   a11y:
     name: accessibility
     if: github.event_name != 'schedule'
