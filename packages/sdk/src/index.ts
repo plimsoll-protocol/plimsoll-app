@@ -5,6 +5,7 @@ export * from "./pagination";
 export * from "./types";
 export * from "./format";
 export * from "./contract";
+export * from "./retry";
 export * from "./errors";
 export * from "./events";
 export * from "./contract-events";

@@ -4,8 +4,9 @@ name: CI
 # - test: offline checks and unit tests. Runs on every pull request and is the
 #   required check, so it never depends on testnet being up.
 # - live: the same SDK tests with PLIMSOLL_LIVE=1, reading the real testnet
-#   deployment. Runs on main, weekly and on demand, never on pull requests. A
-#   failure on main or the weekly run opens (or comments on) an issue.
+#   deployment. Runs on every pull request, every push to main, weekly and on
+#   demand. A failure on main or the weekly run opens (or comments on) an issue;
+#   a pull request failure only fails the check.
 
 on:
   push:
@@ -93,7 +94,6 @@ jobs:
 
   live:
     name: live testnet
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -110,7 +110,7 @@ jobs:
         env:
           PLIMSOLL_LIVE: "1"
       - name: Report the failure in an issue
-        if: failure() && github.event_name != 'workflow_dispatch'
+        if: failure() && github.event_name != 'workflow_dispatch' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

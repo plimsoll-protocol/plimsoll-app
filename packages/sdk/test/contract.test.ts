@@ -931,3 +931,97 @@ describe("asset metadata helpers", () => {
     expect(isMissingFunctionError(new Error("non-existent contract function"))).toBe(false);
   });
 });
+
+describe("RPC retries", () => {
+  it("retries a transient simulation failure", async () => {
+    const client = new PlimsollContracts(config, { retries: 2, initialDelayMs: 0 });
+    const simulate = vi
+      .spyOn(client.server, "simulateTransaction")
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(simSuccess(nativeToScVal(true)));
+
+    await expect(client.isCovered(sac, 10_000, 3_600, Tier.AuditorSigned)).resolves.toBe(true);
+    expect(simulate).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a contract simulation error", async () => {
+    const client = new PlimsollContracts(config, { retries: 3, initialDelayMs: 0 });
+    const simulate = vi
+      .spyOn(client.server, "simulateTransaction")
+      .mockResolvedValue(simError("Error(Contract, #3)"));
+
+    await expect(client.getAsset(sac)).rejects.toBeInstanceOf(ContractCallError);
+    expect(simulate).toHaveBeenCalledOnce();
+  });
+
+  it("honours retries: 0", async () => {
+    const client = new PlimsollContracts(config, { retries: 0 });
+    const simulate = vi
+      .spyOn(client.server, "simulateTransaction")
+      .mockRejectedValue(new TypeError("fetch failed"));
+
+    await expect(client.getAsset(sac)).rejects.toBeInstanceOf(TypeError);
+    expect(simulate).toHaveBeenCalledOnce();
+  });
+
+  it("retries getAccount before preparing a transaction", async () => {
+    const client = new PlimsollContracts(config, { retries: 1, initialDelayMs: 0 });
+    const source = Keypair.random().publicKey();
+    const getAccount = vi
+      .spyOn(client.server, "getAccount")
+      .mockRejectedValueOnce(new Error("socket hang up"))
+      .mockResolvedValue(new Account(source, "1"));
+    vi.spyOn(client.server, "prepareTransaction").mockImplementation(async (tx) => tx as never);
+
+    await expect(client.prepareListAsset(source, sac)).resolves.toEqual(expect.any(String));
+    expect(getAccount).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries prepareTransaction on a transient failure", async () => {
+    const client = new PlimsollContracts(config, { retries: 1, initialDelayMs: 0 });
+    const source = Keypair.random().publicKey();
+    vi.spyOn(client.server, "getAccount").mockResolvedValue(new Account(source, "1"));
+    const prepare = vi
+      .spyOn(client.server, "prepareTransaction")
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockImplementation(async (tx) => tx as never);
+
+    await expect(client.prepareListAsset(source, sac)).resolves.toEqual(expect.any(String));
+    expect(prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the configured backoff for submit retries", async () => {
+    const client = new PlimsollContracts(config);
+    const send = vi
+      .spyOn(client.server, "sendTransaction")
+      .mockResolvedValue(sent("TRY_AGAIN_LATER"));
+    const onRetry = vi.fn();
+
+    await expect(
+      client.submit(signedXdr(), {
+        retries: 2,
+        initialDelayMs: 1,
+        backoffFactor: 3,
+        onRetry,
+      }),
+    ).rejects.toBeInstanceOf(ContractCallError);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(onRetry.mock.calls.map(([info]) => info.delayMs)).toEqual([1, 3]);
+  });
+
+  it("keeps submit retries configurable through retryDelayMs", async () => {
+    const client = new PlimsollContracts(config);
+    const send = vi
+      .spyOn(client.server, "sendTransaction")
+      .mockResolvedValueOnce(sent("TRY_AGAIN_LATER"))
+      .mockResolvedValueOnce(sent("PENDING"));
+    vi.spyOn(client.server, "pollTransaction").mockResolvedValue(
+      polled(rpc.Api.GetTransactionStatus.SUCCESS),
+    );
+
+    await expect(client.submit(signedXdr(), { retries: 1, retryDelayMs: 0 })).resolves.toBe(
+      "ab".repeat(32),
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+});

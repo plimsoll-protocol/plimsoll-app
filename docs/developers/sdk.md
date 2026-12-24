@@ -85,6 +85,30 @@ try {
 }
 ```
 
+### Retries and backoff
+
+Both clients retry an RPC call that failed for a transient reason: a network
+error, a timeout, a 429 rate limit or a 5xx answer. A contract error or another
+4xx answer is returned immediately. `submit` also retries `TRY_AGAIN_LATER`
+and never retries `ERROR`.
+
+The default is three retries with a 500 ms delay that doubles up to 30 seconds.
+Pass a `RetryPolicy` as the second argument to `PlimsollContracts`, or the
+third to `CoveredVaultClient`:
+
+```ts
+const plimsoll = new PlimsollContracts(TESTNET, {
+  retries: 5,
+  initialDelayMs: 250,
+  maxDelayMs: 8_000,
+  jitter: 0.2,
+  onRetry: ({ attempt, delayMs }) => console.warn(attempt, delayMs),
+});
+```
+
+`retry`, `computeBackoffDelay` and `isRetryableError` are exported for your own
+calls. `signal` cancels a pending call or the wait between attempts.
+
 ### `CoveredVaultClient`
 
 `new CoveredVaultClient(TESTNET, TESTNET.coveredVaultId)`, sharing its RPC plumbing with `PlimsollContracts`.

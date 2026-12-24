@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartImage, type ChartImageSource } from "@/components/charts/ChartImage";
+
 function bpsPct(bps: number, decimals = 2): string {
   return `${(bps / 100).toFixed(decimals)}%`;
 }
@@ -27,7 +29,28 @@ function formatUtcFull(epochSecs: number): string {
   return new Date(epochSecs * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC";
 }
 
-export function HistoryChart({ points }: { points: HistoryPoint[] }) {
+export function HistoryChart({
+  points,
+  image,
+}: {
+  points: HistoryPoint[];
+  /** A pre-rendered chart image, shown with a blur placeholder while it loads. */
+  image?: ChartImageSource;
+}) {
+  if (image) {
+    return (
+      <div className="history-chart">
+        <ChartImage
+          src={image.src}
+          alt={image.alt ?? "Coverage history chart (UTC)"}
+          width={image.width ?? W}
+          height={image.height ?? H}
+          blurDataUrl={image.blurDataUrl}
+        />
+      </div>
+    );
+  }
+
   if (points.length === 0) return null;
 
   const minT = points[0]!.t;
