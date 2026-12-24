@@ -218,6 +218,18 @@ export function StatusPill({ status }: { status: CoverageStatus }) {
   );
 }
 
+const STATUS_DOT_CLASS: Record<CoverageStatus, string> = {
+  covered: "status-dot-ok",
+  under: "status-dot-unreachable",
+  stale: "status-dot-lagging",
+  unknown: "status-dot-ok",
+};
+
+export function StatusDot({ status }: { status: CoverageStatus }) {
+  const dotClass = STATUS_DOT_CLASS[status] ?? "status-dot-ok";
+  return <span className={`status-dot ${dotClass}`} aria-hidden="true" />;
+}
+
 export function CoverageLegend() {
   return (
     <section className="card mt" aria-labelledby="status-legend-heading">

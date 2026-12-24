@@ -6,6 +6,7 @@ import { IndexerError } from "@plimsoll/sdk";
 import type { IndexerWebhook } from "@plimsoll/sdk";
 import { indexer, loadAssets, type AssetView } from "@/lib/data";
 import { RefreshControls } from "@/components/RefreshControls";
+import { CsvExportButton } from "@/components/CsvExportButton";
 import { useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { buttonLabel, noticeFor, runWebhookTest, type WebhookTestState } from "@/lib/webhook-test";
 
@@ -43,6 +44,15 @@ function validateThreshold(pct: string): string | null {
   const n = Number(pct);
   if (n < 0 || n > 1000) return "Threshold must be between 0% and 1000%.";
   return null;
+}
+
+function webhookCsvRows(webhooks: IndexerWebhook[]) {
+  return webhooks.map((w) => ({
+    url: w.url,
+    threshold: `${(w.threshold_bps / 100).toFixed(2)}%`,
+    asset: w.sac ? `${w.sac.slice(0, 8)}…` : "All",
+    registered: new Date(w.created_at).toISOString().slice(0, 10),
+  }));
 }
 
 /** The outcome of a webhook test, announced to screen readers when it appears. */
@@ -241,7 +251,16 @@ export default function SettingsPage() {
 
       {webhooks && webhooks.length > 0 ? (
         <>
-          <h2>Registered webhooks</h2>
+          <div className="spread">
+            <div>
+              <h2 style={{ margin: 0 }}>Registered webhooks</h2>
+            </div>
+            <CsvExportButton
+              rows={webhookCsvRows(webhooks)}
+              filename="plimsoll-webhooks"
+              label="Export CSV"
+            />
+          </div>
           <div className="table-wrap">
             <table>
               <thead>

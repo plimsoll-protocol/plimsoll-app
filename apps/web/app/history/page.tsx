@@ -9,7 +9,7 @@ import {
   type TxHistoryEntry,
 } from "@/lib/tx-history";
 import { Breadcrumb } from "@/components/Breadcrumb";
-import { Skeleton } from "@/components/ui";
+import { CopyButton, Skeleton } from "@/components/ui";
 import { connectWallet, connectedWalletAddress } from "@/lib/wallet";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 
@@ -180,7 +180,8 @@ export default function HistoryPage() {
                         title={tx.hash}
                       >
                         {formatTxHash(tx.hash)}
-                      </a>
+                      </a>{" "}
+                      <CopyButton value={tx.hash} label="transaction hash" variant="icon" />
                       <span className="sub">{tx._links.account.href}</span>
                     </td>
                   </tr>
@@ -205,7 +206,7 @@ export default function HistoryPage() {
             <div>
               <div className="eyebrow">Connected wallet</div>
               <p className="mono" style={{ wordBreak: "break-all" }}>
-                {address}
+                {address} <CopyButton value={address} label="wallet address" variant="icon" />
               </p>
             </div>
             <div className="row">
