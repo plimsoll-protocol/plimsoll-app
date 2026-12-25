@@ -1413,6 +1413,9 @@ pre {
 .steps li {
   counter-increment: step;
 }
+.steps li.step-active::before {
+  box-shadow: 0 0 0 4px var(--sea-bg);
+}
 .steps li::before {
   content: counter(step);
   display: inline-grid;

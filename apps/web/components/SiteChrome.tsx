@@ -18,6 +18,7 @@ import { PlimsollMark } from "./ui";
 const NAV = [
   { href: "/", label: "Assets" },
   { href: "/reporters/", label: "Reporters" },
+  { href: "/reporters/register/", label: "Register reporter" },
   { href: "/mainnet/", label: "Mainnet watch" },
   { href: "/analytics/", label: "Analytics" },
   { href: "/report/", label: "Post a report" },
