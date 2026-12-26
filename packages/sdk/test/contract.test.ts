@@ -47,6 +47,8 @@ const simSuccess = (retval?: xdr.ScVal): Sim =>
 const simError = (error: string): Sim =>
   ({ _parsed: true, id: "1", latestLedger: 100, events: [], error }) as unknown as Sim;
 
+const scvVec = (items: xdr.ScVal[]) => xdr.ScVal.scvVec(items);
+
 const sent = (status: rpc.Api.SendTransactionStatus): rpc.Api.SendTransactionResponse => ({
   status,
   hash: "ab".repeat(32),
@@ -260,6 +262,24 @@ describe("PlimsollContracts writes", () => {
     expect(scValToNative(call.args[0]!)).toBe(reporter);
   });
 
+  it("encodes top_up_stake and reduce_stake with i128 stroops", async () => {
+    const client = new PlimsollContracts(config);
+    const admin = Keypair.random().publicKey();
+    const reporter = Keypair.random().publicKey();
+    vi.spyOn(client.server, "getAccount").mockResolvedValue(new Account(admin, "1"));
+    vi.spyOn(client.server, "prepareTransaction").mockImplementation(async (tx) => tx as never);
+    for (const [fn, prepare] of [
+      ["top_up_stake", () => client.prepareTopUpStake(admin, reporter, 15_000_000n)],
+      ["reduce_stake", () => client.prepareReduceStake(admin, reporter, 5_000_000n)],
+    ] as const) {
+      const call = invocationOf(await prepare());
+      expect(String(call.functionName)).toBe(fn);
+      expect(scValToNative(call.args[0]!)).toBe(reporter);
+      expect(scValToNative(call.args[1]!)).toBe(fn === "top_up_stake" ? 15_000_000n : 5_000_000n);
+    }
+    await expect(client.prepareTopUpStake(admin, reporter, 0n)).rejects.toThrow(/positive/);
+  });
+
   it("validates names by UTF-8 byte length before preparing", async () => {
     const client = new PlimsollContracts(config);
     const admin = Keypair.random().publicKey();
@@ -388,6 +408,115 @@ describe("PlimsollContracts writes", () => {
       295,
     );
     expect(Number(d.timeBounds!.maxTime) - Math.floor(Date.now() / 1000)).toBeLessThanOrEqual(300);
+  });
+});
+
+describe("transaction builder composability", () => {
+  const source = Keypair.random().publicKey();
+  const reserve = {
+    reporter: source,
+    sac,
+    amount: 1_020_000n,
+    asOf: 1_700_000_000,
+    docHash: "ab".repeat(32),
+    docUri: "https://example.com/reserves.pdf",
+  };
+
+  function stubbedClient() {
+    const client = new PlimsollContracts(config);
+    const getAccount = vi
+      .spyOn(client.server, "getAccount")
+      .mockResolvedValue(new Account(source, "41"));
+    const prepare = vi
+      .spyOn(client.server, "prepareTransaction")
+      .mockImplementation(async (tx) => tx as Transaction);
+    return { client, getAccount, prepare };
+  }
+
+  it("chains multiple operations into prepared transactions in order", async () => {
+    const { client, getAccount, prepare } = stubbedClient();
+
+    const xdrs = await client
+      .transaction(source)
+      .listAsset(sac)
+      .postReserve(reserve)
+      .disputeReport(sac, 1_700_000_000n)
+      .build();
+
+    expect(xdrs).toHaveLength(3);
+    expect(getAccount).toHaveBeenCalledOnce();
+    expect(prepare).toHaveBeenCalledTimes(3);
+    expect(xdrs.map((x) => String(invocationOf(x).functionName))).toEqual([
+      "list_asset",
+      "post_reserve",
+      "dispute_report",
+    ]);
+    // One account read, consecutive sequence numbers, so the XDRs can be
+    // signed and submitted in array order.
+    const txs = xdrs.map(
+      (x) => TransactionBuilder.fromXDR(x, config.networkPassphrase) as Transaction,
+    );
+    expect(txs.map((tx) => tx.sequence)).toEqual(["42", "43", "44"]);
+    expect(txs.every((tx) => tx.source === source && tx.operations.length === 1)).toBe(true);
+  });
+
+  it("prepares a single chained operation like the prepare* shortcut", async () => {
+    const { client } = stubbedClient();
+    const [chained] = await client.transaction(source).listAsset(sac).build();
+    const direct = await client.prepareListAsset(source, sac);
+    expect(String(invocationOf(chained!).functionName)).toBe("list_asset");
+    expect(String(invocationOf(direct).functionName)).toBe("list_asset");
+  });
+
+  it("composes raw operations from the *Operation builders and addOperations", async () => {
+    const { client } = stubbedClient();
+    const reporter = Keypair.random().publicKey();
+    const builder = client
+      .transaction(source)
+      .addOperation(client.setReporterOperation(reporter, Role.Auditor, "Acme Audit LLP"))
+      .addOperations([client.revokeOperation(reporter)]);
+
+    expect(builder.operationCount).toBe(2);
+    expect(builder.operations).toHaveLength(2);
+    const xdrs = await builder.build({ fee: "5000" });
+    expect(xdrs.map((x) => String(invocationOf(x).functionName))).toEqual([
+      "set_reporter",
+      "revoke",
+    ]);
+    const tx = TransactionBuilder.fromXDR(xdrs[0]!, config.networkPassphrase) as Transaction;
+    expect(tx.fee).toBe("5000");
+  });
+
+  it("validates chained setReporter names before any RPC call", () => {
+    const { client, getAccount } = stubbedClient();
+    expect(() =>
+      client.transaction(source).setReporter(Keypair.random().publicKey(), Role.Auditor, ""),
+    ).toThrow(/64 bytes/);
+    expect(getAccount).not.toHaveBeenCalled();
+  });
+
+  it("refuses to build an empty chain or prepare an empty batch", async () => {
+    const { client, getAccount } = stubbedClient();
+    await expect(client.transaction(source).build()).rejects.toThrow(/no operations/);
+    await expect(client.prepareBatch(source, [])).rejects.toThrow(/no operations/);
+    expect(getAccount).not.toHaveBeenCalled();
+  });
+
+  it("names the failing operation when preparing a batch fails partway", async () => {
+    const { client, prepare } = stubbedClient();
+    prepare
+      .mockImplementationOnce(async (tx) => tx as Transaction)
+      .mockRejectedValueOnce(new Error("simulation failed: Error(Contract, #5)"));
+
+    const err = await client
+      .transaction(source)
+      .listAsset(sac)
+      .postReserve(reserve)
+      .build()
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ContractCallError);
+    expect(String(err)).toContain("operation 2 of 2");
+    expect(String(err)).toContain("Error(Contract, #5)");
   });
 });
 
@@ -544,6 +673,239 @@ describe("getAssetMetadata", () => {
     expect(err).toBeInstanceOf(ContractCallError);
     expect(err).toMatchObject({ method: "asset_metadata", code: 3 });
     expect(simulate).toHaveBeenCalledOnce();
+  });
+});
+
+describe("getReporterContributionPct", () => {
+  const reportScValWith = (reporter: string, tier: number, amount: bigint) =>
+    nativeToScVal(
+      {
+        amount,
+        as_of: 1_700_000_000n,
+        posted_at: 1_700_000_100n,
+        tier,
+        reporter,
+        doc_hash: Buffer.alloc(32, 7),
+        doc_uri: "https://example.com/r.pdf",
+      },
+      {
+        type: {
+          amount: ["symbol", "i128"],
+          as_of: ["symbol", "u64"],
+          posted_at: ["symbol", "u64"],
+          tier: ["symbol", "u32"],
+          reporter: ["symbol", "address"],
+          doc_hash: ["symbol", "bytes"],
+          doc_uri: ["symbol", "string"],
+        },
+      },
+    );
+
+  it("returns the reporter's share of total reserves", async () => {
+    const client = new PlimsollContracts(config);
+    const reporter = Keypair.random().publicKey();
+    const reporter2 = Keypair.random().publicKey();
+    const reporter3 = Keypair.random().publicKey();
+    const reports = scvVec([
+      reportScValWith(reporter, 1, 3n),
+      reportScValWith(reporter2, 2, 7n),
+      reportScValWith(reporter3, 3, 10n),
+    ]);
+
+    // Two calls: getReports then coverage.
+    vi.spyOn(client.server, "simulateTransaction")
+      .mockResolvedValueOnce(simSuccess(reports))
+      .mockResolvedValue(
+        simSuccess(
+          nativeToScVal(
+            {
+              bps: 10_000,
+              supply: 10n,
+              reserves: 7n,
+              tier: 2,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
+            {
+              type: {
+                bps: ["symbol", "u32"],
+                supply: ["symbol", "i128"],
+                reserves: ["symbol", "i128"],
+                tier: ["symbol", "u32"],
+                supply_ledger: ["symbol", "u32"],
+                supply_timestamp: ["symbol", "u64"],
+                report_as_of: ["symbol", "u64"],
+              },
+            },
+          ),
+        ),
+      );
+
+    // The reporter2's report (7n) is 100% of the 7n reserves at tier 2.
+    expect(await client.getReporterContributionPct(reporter2, sac, Tier.IssuerSigned)).toBe(100);
+  });
+
+  it("returns 0 when the reporter has not posted at the given tier", async () => {
+    const client = new PlimsollContracts(config);
+    const otherReporter = Keypair.random().publicKey();
+    const ourReporter = Keypair.random().publicKey();
+    const reports = scvVec([
+      reportScValWith(ourReporter, 1, 5n), // our reporter, transcribed
+      reportScValWith(otherReporter, 2, 9n), // other reporter, issuer-signed
+    ]);
+
+    // Two calls to getReporterContributionPct → two getReports + two coverage calls.
+    vi.spyOn(client.server, "simulateTransaction")
+      .mockResolvedValueOnce(simSuccess(reports)) // first getReports
+      .mockResolvedValueOnce(
+        simSuccess(
+          nativeToScVal(
+            {
+              bps: 10_000,
+              supply: 9n,
+              reserves: 9n,
+              tier: 2,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
+            {
+              type: {
+                bps: ["symbol", "u32"],
+                supply: ["symbol", "i128"],
+                reserves: ["symbol", "i128"],
+                tier: ["symbol", "u32"],
+                supply_ledger: ["symbol", "u32"],
+                supply_timestamp: ["symbol", "u64"],
+                report_as_of: ["symbol", "u64"],
+              },
+            },
+          ),
+        ),
+      ) // first coverage (tier 2)
+      .mockResolvedValueOnce(simSuccess(reports)) // second getReports
+      .mockResolvedValue(
+        simSuccess(
+          nativeToScVal(
+            {
+              bps: 10_000,
+              supply: 9n,
+              reserves: 9n,
+              tier: 1,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
+            {
+              type: {
+                bps: ["symbol", "u32"],
+                supply: ["symbol", "i128"],
+                reserves: ["symbol", "i128"],
+                tier: ["symbol", "u32"],
+                supply_ledger: ["symbol", "u32"],
+                supply_timestamp: ["symbol", "u64"],
+                report_as_of: ["symbol", "u64"],
+              },
+            },
+          ),
+        ),
+      ); // second coverage (tier 1) and all following
+
+    // Our reporter only posted at tier 1; asking at tier 2 → 0.
+    expect(await client.getReporterContributionPct(ourReporter, sac, Tier.IssuerSigned)).toBe(0);
+
+    // At tier 1, our reporter's 5n is 55.55% of 9n reserves → truncated to 55.
+    expect(await client.getReporterContributionPct(ourReporter, sac, Tier.Transcribed)).toBe(55);
+  });
+
+  it("returns 0 when coverage has no reading yet", async () => {
+    const client = new PlimsollContracts(config);
+    const reporter = Keypair.random().publicKey();
+
+    vi.spyOn(client.server, "simulateTransaction")
+      .mockResolvedValueOnce(simSuccess(scvVec([reportScValWith(reporter, 1, 5n)])))
+      .mockResolvedValue(simSuccess(xdr.ScVal.scvVoid()));
+
+    expect(await client.getReporterContributionPct(reporter, sac)).toBe(0);
+  });
+
+  it("returns 0 when reserves are zero", async () => {
+    const client = new PlimsollContracts(config);
+    const reporter = Keypair.random().publicKey();
+
+    vi.spyOn(client.server, "simulateTransaction")
+      .mockResolvedValueOnce(simSuccess(scvVec([reportScValWith(reporter, 1, 5n)])))
+      .mockResolvedValue(
+        simSuccess(
+          nativeToScVal(
+            {
+              bps: 0,
+              supply: 10n,
+              reserves: 0n,
+              tier: 1,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
+            {
+              type: {
+                bps: ["symbol", "u32"],
+                supply: ["symbol", "i128"],
+                reserves: ["symbol", "i128"],
+                tier: ["symbol", "u32"],
+                supply_ledger: ["symbol", "u32"],
+                supply_timestamp: ["symbol", "u64"],
+                report_as_of: ["symbol", "u64"],
+              },
+            },
+          ),
+        ),
+      );
+
+    expect(await client.getReporterContributionPct(reporter, sac)).toBe(0);
+  });
+
+  it("uses Transcribed when no tier is given", async () => {
+    const client = new PlimsollContracts(config);
+    const reporter = Keypair.random().publicKey();
+    const otherReporter = Keypair.random().publicKey();
+
+    vi.spyOn(client.server, "simulateTransaction")
+      .mockResolvedValueOnce(
+        simSuccess(
+          scvVec([reportScValWith(reporter, 1, 4n), reportScValWith(otherReporter, 3, 12n)]),
+        ),
+      )
+      .mockResolvedValue(
+        simSuccess(
+          nativeToScVal(
+            {
+              bps: 10_000,
+              supply: 4n,
+              reserves: 4n,
+              tier: 1,
+              supply_ledger: 5,
+              supply_timestamp: 6n,
+              report_as_of: 7n,
+            },
+            {
+              type: {
+                bps: ["symbol", "u32"],
+                supply: ["symbol", "i128"],
+                reserves: ["symbol", "i128"],
+                tier: ["symbol", "u32"],
+                supply_ledger: ["symbol", "u32"],
+                supply_timestamp: ["symbol", "u64"],
+                report_as_of: ["symbol", "u64"],
+              },
+            },
+          ),
+        ),
+      );
+
+    // Default minTier = Transcribed → uses the tier-1 report (4n / 4n = 100%).
+    expect(await client.getReporterContributionPct(reporter, sac)).toBe(100);
   });
 });
 

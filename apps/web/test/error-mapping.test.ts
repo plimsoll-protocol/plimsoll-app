@@ -37,19 +37,13 @@ describe("Report page error mapping", () => {
   });
 
   it("translates ContractCallError for post_reserve errors via friendly()", () => {
-    const err12 = new ContractCallError(
-      "preparePostReserve",
-      "HostError: Error(Contract, #12)",
-    );
+    const err12 = new ContractCallError("preparePostReserve", "HostError: Error(Contract, #12)");
     expect(err12.code).toBe(12);
     const friendly12 = friendlyReport(err12, err12.message);
     expect(friendly12).toBe(REPORT_ERRORS[12]);
     expect(friendly12).toContain("0.01% to 10,000%");
 
-    const err5 = new ContractCallError(
-      "preparePostReserve",
-      "HostError: Error(Contract, #5)",
-    );
+    const err5 = new ContractCallError("preparePostReserve", "HostError: Error(Contract, #5)");
     expect(friendlyReport(err5, err5.message)).toBe(REPORT_ERRORS[5]);
   });
 

@@ -1,8 +1,7 @@
 "use client";
 
-import { IndexerClient, tierFromName, Tier, type IndexerReport, type IndexerAsset } from "@plimsoll/sdk";
+import { tierFromName } from "@plimsoll/sdk";
 import { indexer } from "./data";
-import { config } from "./config";
 import type { ReportView } from "./data";
 
 const secs = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);

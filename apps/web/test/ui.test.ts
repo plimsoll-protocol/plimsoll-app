@@ -1,12 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import {
-  CopyButton,
-  copyAnnouncement,
-  copyToClipboard,
-  fallbackCopyText,
-} from "../components/ui";
+import { CopyButton, copyAnnouncement, copyToClipboard, fallbackCopyText } from "../components/ui";
 
 const FULL_HASH = "d1f4a1c7b3e9a5d2f8c6b0e4a7d9f1c3b5e7a9d2f4c6b8e0a1d3f5c7b9e2d4a6";
 

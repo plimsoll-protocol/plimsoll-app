@@ -76,6 +76,10 @@ export function ThemeToggle() {
       nextIndex = (index + 1) % THEME_OPTIONS.length;
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
       nextIndex = (index - 1 + THEME_OPTIONS.length) % THEME_OPTIONS.length;
+    } else if (e.key === "Home") {
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      nextIndex = THEME_OPTIONS.length - 1;
     }
     if (nextIndex >= 0) {
       e.preventDefault();
@@ -90,11 +94,7 @@ export function ThemeToggle() {
   };
 
   return (
-    <div
-      className="theme-toggle"
-      role="radiogroup"
-      aria-label="Theme preference"
-    >
+    <div className="theme-toggle" role="radiogroup" aria-label="Theme preference">
       {THEME_OPTIONS.map((opt, i) => {
         const Icon = opt.icon;
         const isSelected = theme === opt.id;

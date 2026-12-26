@@ -57,7 +57,13 @@ describe("HashVerificationStatus", () => {
     const tooltipIdMatch = html.match(/id="([^"]+)"[^>]*role="tooltip"/);
     expect(describedByMatch?.[1]).toBeTruthy();
     expect(describedByMatch?.[1]).toBe(tooltipIdMatch?.[1]);
-    const tooltip = hashVerificationCopy(state).tooltip;
-    expect(html).toContain(tooltip.replace(/'/g, "&#x27;"));
+    const escapeHtml = (text: string) =>
+      text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#x27;");
+    expect(html).toContain(escapeHtml(hashVerificationCopy(state).tooltip));
   });
 });

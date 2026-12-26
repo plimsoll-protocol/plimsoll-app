@@ -49,11 +49,13 @@ Because it is a static export, it runs on any static host.
 
 | Route | What it does |
 | --- | --- |
-| `/` | Every listed asset with its coverage ratio, signer tier and report age |
+| `/` | Every listed asset with its coverage ratio, signer tier and report age, plus plain-language status and tier legends |
 | `/asset/?sac=…` | Reports per tier, supply breakdown, stellar.toml data, and three in-browser checks: live `coverage` call, document hash, breakdown hash |
 | `/badge/?sac=…` | Compact reserve-coverage badge for embedding in an iframe |
 | `/report/` | Connect a Stellar wallet (Freighter, xBull, Albedo, Lobstr or Hana), hash a document locally, sign and post a reserve report. Shows the tier you will get before you sign. |
 | `/list/` | List any classic asset; deploys its Stellar Asset Contract first if it has none |
+| `/stake/` | View reporter stake and dispute lock; registry admin deposits/withdraws tracked stake |
+| `/asset/` watch | Set a personal coverage alert threshold (bps) per watched asset |
 | `/integrate/` | How to call `is_covered` from Rust, TypeScript and the CLI |
 
 ## Quick start

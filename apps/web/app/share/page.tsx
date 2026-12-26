@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ago, bpsToPercent, formatUnits, shortAddress, tierLabel } from "@plimsoll/sdk";
 import {
+  CopyButton,
   Gauge,
   Skeleton,
   StatusPill,
@@ -78,8 +79,7 @@ function ShareContent() {
   if (asset === null) {
     return (
       <p className="notice notice-info">
-        This asset is not listed on the coverage ledger.{" "}
-        <Link href="/">View all assets</Link>.
+        This asset is not listed on the coverage ledger. <Link href="/">View all assets</Link>.
       </p>
     );
   }
@@ -105,7 +105,8 @@ function ShareContent() {
               rel="noreferrer"
             >
               {shortAddress(asset.issuer, 6)}
-            </a>
+            </a>{" "}
+            <CopyButton value={asset.issuer} label="issuer address" variant="icon" />
             {asset.toml?.home_domain ? <> · {asset.toml.home_domain}</> : null}
             {asset.toml?.org_name ? <> · {asset.toml.org_name}</> : null}
           </div>
@@ -166,22 +167,15 @@ function ShareContent() {
         <Link href={`/asset/?sac=${encodeURIComponent(sac)}`} className="button secondary">
           Full asset page →
         </Link>
-        <button
-          className="button secondary"
-          onClick={() => {
-            if (typeof navigator !== "undefined" && navigator.clipboard) {
-              void navigator.clipboard.writeText(window.location.href);
-            }
-          }}
-        >
-          Copy link
-        </button>
+        <CopyButton
+          value={typeof window === "undefined" ? "" : window.location.href}
+          label="share link"
+        />
       </div>
 
       <p className="sub mt" style={{ fontSize: "0.82rem" }}>
         Snapshot loaded at {new Date(now * 1000).toUTCString()}. Data from the Plimsoll coverage
-        ledger on Stellar.{" "}
-        <Link href="/">Learn more</Link>.
+        ledger on Stellar. <Link href="/">Learn more</Link>.
       </p>
     </>
   );

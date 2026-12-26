@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ago, bpsToPercent, tierLabel, tierFromName } from "@plimsoll/sdk";
 import type { IndexerReport } from "@plimsoll/sdk";
-import { Skeleton, nowSecs } from "@/components/ui";
+import { CopyButton, Skeleton, nowSecs } from "@/components/ui";
 import {
   buildCsv,
   downloadCsv,
@@ -193,7 +193,8 @@ function HistoryDetail() {
                       })()}
                     </td>
                     <td className="mono" style={{ fontSize: "0.82rem" }}>
-                      {row.reporter.slice(0, 8)}…{row.reporter.slice(-4)}
+                      {row.reporter.slice(0, 8)}…{row.reporter.slice(-4)}{" "}
+                      <CopyButton value={row.reporter} label="reporter address" variant="icon" />
                     </td>
                     <td>
                       {row.docUri.startsWith("https://") || row.docUri.startsWith("http://") ? (
@@ -286,67 +287,67 @@ function HistoryChart({ rows }: { rows: ChartRow[] }) {
         role="img"
         aria-label="Coverage BPS over time"
       >
-      {/* 100% reference line */}
-      {y100 >= PAD.top && y100 <= PAD.top + plotH ? (
+        {/* 100% reference line */}
+        {y100 >= PAD.top && y100 <= PAD.top + plotH ? (
+          <line
+            x1={PAD.left}
+            y1={y100}
+            x2={W - PAD.right}
+            y2={y100}
+            stroke="var(--chart-ref)"
+            strokeWidth="1"
+            strokeDasharray="4 2"
+            opacity="0.6"
+          />
+        ) : null}
+        {/* Axes */}
         <line
           x1={PAD.left}
-          y1={y100}
-          x2={W - PAD.right}
-          y2={y100}
-          stroke="var(--chart-ref)"
+          y1={PAD.top}
+          x2={PAD.left}
+          y2={PAD.top + plotH}
+          stroke="var(--chart-grid)"
           strokeWidth="1"
-          strokeDasharray="4 2"
-          opacity="0.6"
         />
-      ) : null}
-      {/* Axes */}
-      <line
-        x1={PAD.left}
-        y1={PAD.top}
-        x2={PAD.left}
-        y2={PAD.top + plotH}
-        stroke="var(--chart-grid)"
-        strokeWidth="1"
-      />
-      <line
-        x1={PAD.left}
-        y1={PAD.top + plotH}
-        x2={W - PAD.right}
-        y2={PAD.top + plotH}
-        stroke="var(--chart-grid)"
-        strokeWidth="1"
-      />
-      {/* Y-axis label */}
-      <text
-        x={PAD.left - 6}
-        y={PAD.top + plotH / 2}
-        textAnchor="end"
-        fontSize="10"
-        fill="var(--chart-axis)"
-        dominantBaseline="middle"
-      >
-        BPS
-      </text>
-      {/* Data line */}
-      <polyline
-        points={polyline}
-        fill="none"
-        stroke="var(--chart-line)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      {/* Dots */}
-      {withBps.map((r, i) => (
-        <circle
-          key={i}
-          cx={cx(r.timestamp)}
-          cy={cy(r.bps)}
-          r={3}
-          fill="var(--chart-point)"
-          aria-label={`${new Date(r.timestamp * 1000).toISOString().slice(0, 10)}: ${r.bps} BPS`}
+        <line
+          x1={PAD.left}
+          y1={PAD.top + plotH}
+          x2={W - PAD.right}
+          y2={PAD.top + plotH}
+          stroke="var(--chart-grid)"
+          strokeWidth="1"
         />
-      ))}
+        {/* Y-axis label */}
+        <text
+          x={PAD.left - 6}
+          y={PAD.top + plotH / 2}
+          textAnchor="end"
+          fontSize="10"
+          fill="var(--chart-axis)"
+          dominantBaseline="middle"
+        >
+          BPS
+        </text>
+        {/* Data line */}
+        <polyline
+          points={polyline}
+          fill="none"
+          stroke="var(--chart-line)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        {/* Dots */}
+        {withBps.map((r, i) => (
+          <circle
+            key={i}
+            cx={cx(r.timestamp)}
+            cy={cy(r.bps)}
+            r={3}
+            fill="var(--chart-point)"
+            aria-label={`${new Date(r.timestamp * 1000).toISOString().slice(0, 10)}: ${r.bps} BPS`}
+          />
+        ))}
       </svg>
     </div>
   );

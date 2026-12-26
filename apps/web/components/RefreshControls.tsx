@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  REFRESH_OPTIONS,
-  type RefreshInterval,
-} from "@/lib/refresh-interval";
+import { REFRESH_OPTIONS, type RefreshInterval } from "@/lib/refresh-interval";
 
 interface RefreshControlsProps {
   interval: RefreshInterval;

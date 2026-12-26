@@ -38,8 +38,7 @@ export function HistoryChart({ points }: { points: HistoryPoint[] }) {
   const xOf = (t: number) =>
     maxT === minT ? PAD.left + INNER_W / 2 : PAD.left + ((t - minT) / (maxT - minT)) * INNER_W;
 
-  const yOf = (bps: number) =>
-    PAD.top + INNER_H - (Math.min(bps, cappedMax) / cappedMax) * INNER_H;
+  const yOf = (bps: number) => PAD.top + INNER_H - (Math.min(bps, cappedMax) / cappedMax) * INNER_H;
 
   const pathD = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.t).toFixed(1)},${yOf(p.bps).toFixed(1)}`)

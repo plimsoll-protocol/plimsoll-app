@@ -11,6 +11,8 @@
  *   background refresh runs (ms). Default: 60 000. Set to 0 to disable SWR.
  */
 
+import { RequestDeduplicator } from "./dedupe";
+
 export interface CacheOptions {
   /** Max age before an entry becomes stale (ms). Default: 30 000. */
   maxAge?: number;
@@ -29,6 +31,7 @@ export class RpcCache {
   private readonly maxAge: number;
   private readonly staleWhileRevalidate: number;
   private readonly store = new Map<string, Entry<unknown>>();
+  private readonly inflight = new RequestDeduplicator();
 
   constructor(opts: CacheOptions = {}) {
     this.maxAge = opts.maxAge ?? 30_000;
@@ -60,9 +63,11 @@ export class RpcCache {
       }
     }
 
-    const value = await fetch();
-    this.store.set(key, { value, fetchedAt: Date.now(), revalidating: false });
-    return value;
+    return this.inflight.run(key, async () => {
+      const value = await fetch();
+      this.store.set(key, { value, fetchedAt: Date.now(), revalidating: false });
+      return value;
+    });
   }
 
   /** Remove all entries. */
