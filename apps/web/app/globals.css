@@ -2105,3 +2105,136 @@ button.filter-toggle {
     animation: none;
   }
 }
+
+/* toast notifications (components/Toaster.tsx, lib/toast.ts) */
+.toaster {
+  position: fixed;
+  z-index: 55;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(24rem, calc(100% - var(--space-6)));
+  pointer-events: none;
+}
+.toaster-region {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.toast-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--sea);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-toast);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  pointer-events: auto;
+  animation: toast-in 160ms ease-out;
+}
+.toast-info {
+  border-inline-start-color: var(--sea);
+}
+.toast-success {
+  border-inline-start-color: var(--ok);
+}
+.toast-error {
+  border-inline-start-color: var(--bad);
+}
+.toast-pending {
+  border-inline-start-color: var(--warn);
+}
+.toast-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.toast-copy {
+  min-width: 0;
+}
+.toast-title {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+.toast-message {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.toast-action {
+  display: inline-block;
+  margin-top: var(--space-1);
+}
+.toast-close {
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+.toast-close:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+.toast-spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border: 2px solid var(--line);
+  border-top-color: var(--sea);
+  border-radius: 50%;
+  animation: toast-spin 900ms linear infinite;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes toast-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 480px) {
+  .toaster {
+    inset-inline: var(--space-3);
+    inset-block-start: var(--space-3);
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+  .toast-spinner {
+    animation: none;
+  }
+}

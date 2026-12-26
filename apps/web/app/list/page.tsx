@@ -16,6 +16,8 @@ import { contracts, loadAssets } from "@/lib/data";
 import { CopyButton } from "@/components/ui";
 import { unissuedWarning } from "@/lib/watch";
 import { registrationState, registrationSteps } from "@/lib/asset-registration";
+import { failTxToast, stageTxToast, startTxToast, succeedTxToast } from "@/lib/tx-toast";
+import { toastStore } from "@/lib/toast";
 import { connectWallet, signXdr } from "@/lib/wallet";
 
 type Step =
@@ -86,32 +88,58 @@ export default function ListPage() {
     };
   }, [sac]);
 
-  const signAndSend = async (prepare: (source: string) => Promise<string>, label: string) => {
+  const signAndSend = async (
+    prepare: (source: string) => Promise<string>,
+    label: string,
+    toastId: string,
+  ) => {
     const source = await connectWallet();
+    stageTxToast(toastId, "preparing");
     setStep({ kind: "busy", msg: `Preparing ${label}…` });
     const xdr = await prepare(source);
+    stageTxToast(toastId, "signing");
     setStep({ kind: "busy", msg: "Waiting for your signature…" });
     const signed = await signXdr(xdr, source);
+    stageTxToast(toastId, "submitting");
     setStep({ kind: "busy", msg: "Submitting…" });
     return contracts.submit(signed);
   };
 
   const list = async () => {
+    const toastId = startTxToast("List asset");
     try {
+      stageTxToast(toastId, "preparing");
       setStep({ kind: "busy", msg: "Checking the coverage ledger…" });
       const existing = await contracts.getAsset(sac);
       if (existing) {
+        succeedTxToast(toastId, {
+          title: "Already listed",
+          message: "The coverage ledger already tracks this asset.",
+        });
         setStep({ kind: "listed", sac, already: true });
         return;
       }
-      const hash = await signAndSend((src) => contracts.prepareListAsset(src, sac), "listing");
+      const prepare = (src: string) => contracts.prepareListAsset(src, sac);
+      const hash = await signAndSend(prepare, "listing", toastId);
+      succeedTxToast(toastId, {
+        title: "Asset listed",
+        message: "The indexer will start posting supply.",
+        txHash: hash,
+      });
       setStep({ kind: "listed", sac, already: false, hash });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // No SAC deployed yet for this asset: the call fails before reaching our contract.
       if (/MissingValue|non-existent|contract.*not found|Error\(Storage/i.test(msg)) {
+        toastStore.update(toastId, {
+          kind: "info",
+          title: "Asset contract needed",
+          message: "Deploy this asset's Stellar Asset Contract, then list it.",
+          durationMs: 10_000,
+        });
         setStep({ kind: "needs-sac", sac });
       } else {
+        failTxToast(toastId, { title: "Listing failed", message: friendly(e, msg) });
         setStep({
           kind: "err",
           msg: friendly(e, msg),
@@ -121,14 +149,15 @@ export default function ListPage() {
   };
 
   const deploySac = async () => {
+    const toastId = startTxToast("Deploy asset contract");
     try {
-      await signAndSend(
-        (src) => contracts.prepareDeploySac(src, code, issuer),
-        "asset contract deployment",
-      );
+      const prepare = (src: string) => contracts.prepareDeploySac(src, code, issuer);
+      const hash = await signAndSend(prepare, "asset contract deployment", toastId);
+      succeedTxToast(toastId, { title: "Asset contract deployed", txHash: hash });
       await list();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      failTxToast(toastId, { title: "Deployment failed", message: friendly(e, msg) });
       setStep({ kind: "err", msg: friendly(e, msg) });
     }
   };

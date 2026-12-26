@@ -10,6 +10,7 @@ import {
   validateReporterAddress,
   withdrawBlocker,
 } from "@/lib/stake";
+import { failTxToast, stageTxToast, startTxToast, succeedTxToast } from "@/lib/tx-toast";
 import { connectWallet, signXdr } from "@/lib/wallet";
 
 type View = {
@@ -54,27 +55,45 @@ export default function StakePage() {
 
   const change = (kind: "deposit" | "withdraw") =>
     run(kind === "deposit" ? "Preparing deposit…" : "Preparing withdrawal…", async () => {
-      if (!view) throw new Error("Load the reporter first.");
-      const stroops = parseStakeXlm(amount);
-      if (kind === "withdraw") {
-        const blocker = withdrawBlocker(stroops, view.stake, view.lock?.locked ?? false);
-        if (blocker) throw new Error(blocker);
+      const label = kind === "deposit" ? "Deposit stake" : "Withdraw stake";
+      const toastId = startTxToast(label);
+      try {
+        if (!view) throw new Error("Load the reporter first.");
+        const stroops = parseStakeXlm(amount);
+        if (kind === "withdraw") {
+          const blocker = withdrawBlocker(stroops, view.stake, view.lock?.locked ?? false);
+          if (blocker) throw new Error(blocker);
+        }
+        const source = await connectWallet();
+        if (source !== view.admin) {
+          throw new Error(
+            `Stake changes are registry-admin only. Connected wallet is not the admin (${view.admin}).`,
+          );
+        }
+        const xdr =
+          kind === "deposit"
+            ? await contracts.prepareTopUpStake(source, address.trim(), stroops)
+            : await contracts.prepareReduceStake(source, address.trim(), stroops);
+        stageTxToast(toastId, "signing");
+        setBusy("Waiting for your signature…");
+        const signed = await signXdr(xdr, source);
+        stageTxToast(toastId, "submitting");
+        setBusy("Submitting…");
+        const hash = await contracts.submit(signed);
+        succeedTxToast(toastId, {
+          title: `${label} complete`,
+          message: "Stake updated.",
+          txHash: hash,
+        });
+        setHash(hash);
+        await load(address);
+      } catch (e) {
+        failTxToast(toastId, {
+          title: `${label} failed`,
+          message: e instanceof Error ? e.message : String(e),
+        });
+        throw e;
       }
-      const source = await connectWallet();
-      if (source !== view.admin) {
-        throw new Error(
-          `Stake changes are registry-admin only. Connected wallet is not the admin (${view.admin}).`,
-        );
-      }
-      const xdr =
-        kind === "deposit"
-          ? await contracts.prepareTopUpStake(source, address.trim(), stroops)
-          : await contracts.prepareReduceStake(source, address.trim(), stroops);
-      setBusy("Waiting for your signature…");
-      const signed = await signXdr(xdr, source);
-      setBusy("Submitting…");
-      setHash(await contracts.submit(signed));
-      await load(address);
     });
 
   return (
