@@ -215,7 +215,7 @@ describe("PlimsollContracts writes", () => {
     );
 
     const asOf = 1_700_000_000n;
-    const out = await client.prepareDisputeReportByTimestamp(source, sac, asOf);
+    const out = await client.prepareDisputeReport(source, sac, asOf);
     const tx = TransactionBuilder.fromXDR(out, config.networkPassphrase) as Transaction;
     const call = invocationOf(out);
     expect(tx.source).toBe(source);

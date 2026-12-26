@@ -677,7 +677,7 @@ export class PlimsollContracts extends ContractClient {
   }
 
   /** Dispute the report identified by SAC and its Unix timestamp in seconds. */
-  async prepareDisputeReportByTimestamp(
+  async prepareDisputeReport(
     watcher: string,
     sac: string,
     asOf: number | bigint,
