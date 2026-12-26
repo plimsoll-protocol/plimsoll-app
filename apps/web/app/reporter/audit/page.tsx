@@ -70,7 +70,9 @@ function AuditReport({ address }: { address: string }) {
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [address]);
 
   const role = entry && isReporterRole(entry.role) ? entry.role : null;
@@ -82,7 +84,12 @@ function AuditReport({ address }: { address: string }) {
       reporter: address,
       network: config.networkName,
       asOf: new Date(now * 1000).toISOString(),
-      assets: assets.map((a) => ({ sac: a.sac, bps: a.bps, tier: a.latestTier, postedAt: a.latestPostedAt })),
+      assets: assets.map((a) => ({
+        sac: a.sac,
+        bps: a.bps,
+        tier: a.latestTier,
+        postedAt: a.latestPostedAt,
+      })),
     });
     let hash = 0;
     for (let i = 0; i < canonical.length; i++) {
@@ -128,7 +135,9 @@ function AuditReport({ address }: { address: string }) {
             entry?.name || shortAddress(address, 8)
           )}
         </h1>
-        <p className="sub mono" style={{ overflowWrap: "anywhere" }}>{address}</p>
+        <p className="sub mono" style={{ overflowWrap: "anywhere" }}>
+          {address}
+        </p>
         <p className="sub">
           Generated:{" "}
           <time dateTime={new Date(now * 1000).toISOString()}>
@@ -139,8 +148,7 @@ function AuditReport({ address }: { address: string }) {
 
         {signer ? (
           <div className="notice notice-info" style={{ marginTop: 16 }}>
-            <strong>Certified by wallet:</strong>{" "}
-            <span className="mono">{signer}</span>
+            <strong>Certified by wallet:</strong> <span className="mono">{signer}</span>
             {reportHash ? (
               <div className="sub" style={{ marginTop: 4 }}>
                 Report fingerprint: <span className="mono">{reportHash}</span>
@@ -152,8 +160,8 @@ function AuditReport({ address }: { address: string }) {
         {noIndexer ? (
           <div className="notice notice-info mt">
             <p>
-              This report needs the Plimsoll indexer. Set{" "}
-              <code>NEXT_PUBLIC_INDEXER_URL</code> to show coverage data.
+              This report needs the Plimsoll indexer. Set <code>NEXT_PUBLIC_INDEXER_URL</code> to
+              show coverage data.
             </p>
           </div>
         ) : null}
@@ -165,7 +173,11 @@ function AuditReport({ address }: { address: string }) {
         ) : null}
 
         {!noIndexer && !error && data === undefined ? (
-          <div aria-busy="true" aria-label="Loading assets" style={{ display: "grid", gap: 12, marginTop: 16 }}>
+          <div
+            aria-busy="true"
+            aria-label="Loading assets"
+            style={{ display: "grid", gap: 12, marginTop: 16 }}
+          >
             <Skeleton height={14} />
             <Skeleton height={14} width="80%" />
             <Skeleton height={14} width="60%" />
