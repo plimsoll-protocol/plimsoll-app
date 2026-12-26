@@ -6,6 +6,7 @@ import { CookieConsentBanner } from "./CookieConsentBanner";
 import { BackToTop } from "./BackToTop";
 import { Footer, Header } from "./SiteChrome";
 import { PwaRegistration } from "./PwaRegistration";
+import { Toaster } from "./Toaster";
 
 export function SiteFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -29,6 +30,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
       {!embedded ? <Footer /> : null}
       {!embedded ? <CookieConsentBanner /> : null}
       {!embedded ? <BackToTop /> : null}
+      {!embedded ? <Toaster /> : null}
       {!embedded ? <PwaRegistration /> : null}
     </>
   );
