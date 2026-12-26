@@ -159,14 +159,31 @@ function ProposalCard({ proposal: p }: { proposal: GovernanceProposal }) {
       </dl>
 
       <div className="vote-bars mt" role="group" aria-label="Vote breakdown">
-        <VoteBar label="Yes" weight={p.yes_weight} percent={votePercent(p.yes_weight, total)} colorVar="--ok" />
-        <VoteBar label="No" weight={p.no_weight} percent={votePercent(p.no_weight, total)} colorVar="--bad" />
-        <VoteBar label="Abstain" weight={p.abstain_weight} percent={votePercent(p.abstain_weight, total)} colorVar="--ink-3" />
+        <VoteBar
+          label="Yes"
+          weight={p.yes_weight}
+          percent={votePercent(p.yes_weight, total)}
+          colorVar="--ok"
+        />
+        <VoteBar
+          label="No"
+          weight={p.no_weight}
+          percent={votePercent(p.no_weight, total)}
+          colorVar="--bad"
+        />
+        <VoteBar
+          label="Abstain"
+          weight={p.abstain_weight}
+          percent={votePercent(p.abstain_weight, total)}
+          colorVar="--ink-3"
+        />
       </div>
 
       {p.votes.length > 0 && (
         <details className="mt">
-          <summary>{p.votes.length} vote{p.votes.length !== 1 ? "s" : ""}</summary>
+          <summary>
+            {p.votes.length} vote{p.votes.length !== 1 ? "s" : ""}
+          </summary>
           <ul className="vote-list">
             {p.votes.map((v, i) => (
               <li key={i} className="vote-row">

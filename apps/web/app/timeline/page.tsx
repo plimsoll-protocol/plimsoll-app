@@ -4,9 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { ago, shortAddress } from "@plimsoll/sdk";
-import type {
-  AssetLifecycleEvent,
-} from "@plimsoll/sdk";
+import type { AssetLifecycleEvent } from "@plimsoll/sdk";
 import { Skeleton, nowSecs } from "@/components/ui";
 import { explorer } from "@/lib/config";
 import { indexer } from "@/lib/data";
@@ -47,13 +45,14 @@ function AssetTimeline() {
         }));
         // Newest first.
         synthesised.sort(
-          (x, y) => new Date((y as { listed_at: string }).listed_at).getTime() - new Date((x as { listed_at: string }).listed_at).getTime(),
+          (x, y) =>
+            new Date((y as { listed_at: string }).listed_at).getTime() -
+            new Date((x as { listed_at: string }).listed_at).getTime(),
         );
         setEvents(synthesised);
       })
       .catch((err: unknown) => {
-        if (!cancelled)
-          setError(err instanceof Error ? err.message : "Failed to load timeline.");
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load timeline.");
       });
     return () => {
       cancelled = true;
@@ -112,21 +111,23 @@ function TimelineEntry({ event: ev, now }: { event: AssetLifecycleEvent; now: nu
   const txHash = "tx_hash" in ev ? (ev as { tx_hash: string }).tx_hash : "";
   const txUrl = explorer && txHash ? `${explorer}/tx/${txHash}` : null;
 
-  const icon = ev.kind === "asset_listed"
-    ? "📋"
-    : ev.kind === "asset_delisted"
-    ? "🗑"
-    : ev.kind === "asset_aliased"
-    ? "🔗"
-    : "🔄";
+  const icon =
+    ev.kind === "asset_listed"
+      ? "📋"
+      : ev.kind === "asset_delisted"
+        ? "🗑"
+        : ev.kind === "asset_aliased"
+          ? "🔗"
+          : "🔄";
 
-  const label = ev.kind === "asset_listed"
-    ? "Registered"
-    : ev.kind === "asset_delisted"
-    ? "Delisted"
-    : ev.kind === "asset_aliased"
-    ? "Alias added"
-    : "Succession";
+  const label =
+    ev.kind === "asset_listed"
+      ? "Registered"
+      : ev.kind === "asset_delisted"
+        ? "Delisted"
+        : ev.kind === "asset_aliased"
+          ? "Alias added"
+          : "Succession";
 
   return (
     <li className="timeline-entry">

@@ -27,16 +27,14 @@ export const QUICKSTART_INDEXER_URL =
  * Override with PLIMSOLL_QUICKSTART_PASSPHRASE when running standalone.
  */
 export const QUICKSTART_PASSPHRASE =
-  process.env["PLIMSOLL_QUICKSTART_PASSPHRASE"] ??
-  "Test SDF Network ; September 2015";
+  process.env["PLIMSOLL_QUICKSTART_PASSPHRASE"] ?? "Test SDF Network ; September 2015";
 
 /** Coverage ledger contract ID deployed to your Quickstart instance. */
 export const QUICKSTART_COVERAGE_LEDGER_ID =
   process.env["PLIMSOLL_QUICKSTART_COVERAGE_LEDGER_ID"] ?? "";
 
 /** Reporter registry contract ID deployed to your Quickstart instance. */
-export const QUICKSTART_REGISTRY_ID =
-  process.env["PLIMSOLL_QUICKSTART_REGISTRY_ID"] ?? "";
+export const QUICKSTART_REGISTRY_ID = process.env["PLIMSOLL_QUICKSTART_REGISTRY_ID"] ?? "";
 
 const UNREACHABLE_CODES = new Set([
   "ECONNREFUSED",

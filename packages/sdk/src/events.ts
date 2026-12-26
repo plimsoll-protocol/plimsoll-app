@@ -89,17 +89,11 @@ export interface AssetSuccessionEvent {
 
 /** Union of all lifecycle event variants emitted on the global events stream. */
 export type AssetLifecycleEvent =
-  | AssetListedEvent
-  | AssetDelistedEvent
-  | AssetAliasedEvent
-  | AssetSuccessionEvent;
+  AssetListedEvent | AssetDelistedEvent | AssetAliasedEvent | AssetSuccessionEvent;
 
 /** Union of all event variants the SSE stream can deliver. */
 export type CoverageEvent =
-  | SupplyPostedEvent
-  | ReportPostedEvent
-  | CoverageChangedEvent
-  | AssetLifecycleEvent;
+  SupplyPostedEvent | ReportPostedEvent | CoverageChangedEvent | AssetLifecycleEvent;
 
 /** Callback invoked for each event received from the stream. */
 export type CoverageEventCallback = (event: CoverageEvent) => void;
