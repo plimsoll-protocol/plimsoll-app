@@ -146,7 +146,7 @@ function Dashboard() {
     cancelRef.current = () => {
       cancelled = true;
     };
-    loadAssets()
+    return loadAssets()
       .then((list) => {
         if (!cancelled) {
           setAssets(list);
@@ -218,6 +218,10 @@ function Dashboard() {
 
   return (
     <>
+      <PullToRefresh onRefresh={refresh} />
+      {assets !== null ? (
+        <JsonLd id="asset-list-jsonld" data={assetListJsonLd(filtered ?? assets, { now })} />
+      ) : null}
       <section className="hero">
         <div className="eyebrow">Reserve coverage for Stellar-issued assets</div>
         <h1>Is it backed? Check before you take it.</h1>

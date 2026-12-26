@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { SiteFrame } from "@/components/SiteFrame";
 import { config } from "@/lib/config";
 import { buildCsp } from "@/lib/csp";
+import { serializeJsonLd, siteJsonLd } from "@/lib/jsonld";
 import { MAINNET_HORIZON } from "@/lib/mainnet";
 import { siteMetadata } from "@/lib/metadata";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -35,6 +36,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script
+          id="site-jsonld"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLd()) }}
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {csp ? <meta httpEquiv="Content-Security-Policy" content={csp} /> : null}
       </head>

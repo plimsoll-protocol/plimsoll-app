@@ -200,6 +200,8 @@ body {
   font-size: var(--text-base);
   line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
+  /* Keep the browser's own pull-to-refresh from competing with the app gesture. */
+  overscroll-behavior-y: contain;
 }
 a {
   color: var(--sea);

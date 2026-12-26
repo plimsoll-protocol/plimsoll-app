@@ -73,10 +73,10 @@ export function useRefreshIntervalSetting(): [RefreshInterval, (v: RefreshInterv
  * re-fetch and restart the countdown.
  */
 export function useAutoRefresh(
-  fn: () => void,
+  fn: () => void | Promise<void>,
   intervalValue: RefreshInterval,
   key: string | number = 0,
-): { refresh: () => void } {
+): { refresh: () => Promise<void> } {
   const fnRef = useRef(fn);
   useEffect(() => {
     fnRef.current = fn;
@@ -86,21 +86,19 @@ export function useAutoRefresh(
 
   // Run once on mount, and again whenever key changes.
   useEffect(() => {
-    fnRef.current();
+    void Promise.resolve(fnRef.current());
   }, [key]);
 
   // Schedule periodic refreshes whenever ms changes.
   useEffect(() => {
     if (ms === null) return;
     const id = window.setInterval(() => {
-      fnRef.current();
+      void Promise.resolve(fnRef.current());
     }, ms);
     return () => window.clearInterval(id);
   }, [ms]);
 
-  const refresh = useCallback(() => {
-    fnRef.current();
-  }, []);
+  const refresh = useCallback(() => Promise.resolve(fnRef.current()), []);
 
   return { refresh };
 }

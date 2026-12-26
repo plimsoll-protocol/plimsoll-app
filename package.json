@@ -21,11 +21,13 @@
     "lint": "eslint .",
     "deps:check": "node scripts/check-unused-deps.mjs",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lighthouse": "lhci autorun"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "9.39.5",
+    "@lhci/cli": "^0.18.0",
     "@playwright/test": "^1.65.1",
     "depcheck": "1.4.7",
     "eslint": "9.39.5",
