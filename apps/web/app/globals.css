@@ -1197,6 +1197,88 @@ button.hash-status-failed {
   font-weight: 600;
 }
 
+/* protocol-wide announcement banner (components/AnnouncementBanner.tsx) */
+.announcement {
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 0;
+}
+.announcement-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+.announcement-message {
+  flex: 1 1 240px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.announcement-dismiss {
+  margin-left: auto;
+}
+
+/* reporter map (components/ReporterMap.tsx) */
+.reporter-map {
+  margin-top: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+.reporter-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.reporter-map-bg {
+  fill: var(--sea-bg);
+}
+.reporter-map-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.reporter-map-equator {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.reporter-map-marker {
+  fill: var(--sea);
+  fill-opacity: 0.78;
+  stroke: var(--surface);
+  stroke-width: 1.5;
+  cursor: default;
+}
+.reporter-map-marker:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.reporter-locations {
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  margin: var(--space-4) 0 0;
+  padding: 0;
+}
+.reporter-location {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.reporter-location-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* live updates banner (components/LiveUpdates.tsx) */
 .live-banner {
   position: sticky;

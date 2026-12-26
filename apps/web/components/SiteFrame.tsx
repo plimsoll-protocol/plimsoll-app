@@ -19,6 +19,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
             Skip to main content
           </a>
           <Header />
+          <AnnouncementBanner announcement={config.announcement} />
         </>
       ) : null}
       <main id="main-content" className={embedded ? "widget-main" : undefined} tabIndex={-1}>

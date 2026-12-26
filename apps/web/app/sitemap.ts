@@ -1,12 +1,10 @@
 import type { MetadataRoute } from "next";
-import { PUBLIC_ROUTES, publicUrl } from "@/lib/site";
+import { config } from "@/lib/config";
+import { buildSitemap, fetchIndexedAssets } from "@/lib/sitemap";
 
 export const dynamic = "force-static";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  return PUBLIC_ROUTES.map((route) => ({
-    url: publicUrl(route),
-    changeFrequency: "weekly",
-    priority: route === "/" ? 1 : 0.6,
-  }));
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const assets = await fetchIndexedAssets(config.indexerUrl);
+  return buildSitemap(assets);
 }

@@ -6,10 +6,13 @@ import { siteMetadata } from "../lib/metadata";
 import { PUBLIC_ROUTES, SITE_DESCRIPTION, SITE_TITLE, publicUrl, siteOrigin } from "../lib/site";
 
 const BASE = config.basePath;
+const INDEXER = config.indexerUrl;
 
 afterEach(() => {
   config.basePath = BASE;
+  config.indexerUrl = INDEXER;
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe("publicUrl", () => {
@@ -64,12 +67,55 @@ describe("metadata routes", () => {
     });
   });
 
-  it("lists every static route as an absolute URL", () => {
+  it("lists every static route as an absolute URL when no indexer is set", async () => {
     config.basePath = "/plimsoll-app";
-    const entries = sitemap();
+    config.indexerUrl = "";
+    const entries = await sitemap();
     expect(entries.map((entry) => entry.url)).toEqual(
       PUBLIC_ROUTES.map((route) => `https://plimsoll-protocol.github.io/plimsoll-app${route}`),
     );
     expect(entries[0]?.priority).toBe(1);
+  });
+
+  it("adds one sitemap entry per indexed asset page", async () => {
+    config.basePath = "/plimsoll-app";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          assets: [
+            { sac: "CASSETONE" },
+            { sac: "CASSETTWO", listed_at: "2026-11-01T00:00:00Z" },
+            { sac: "CASSETONE" },
+            { sac: "" },
+          ],
+        }),
+      ),
+    );
+    config.indexerUrl = "https://indexer.example";
+    const entries = await sitemap();
+    const assetUrls = entries
+      .map((entry) => entry.url)
+      .filter((url) => String(url).includes("/asset/?sac="));
+    expect(assetUrls).toEqual([
+      "https://plimsoll-protocol.github.io/plimsoll-app/asset/?sac=CASSETONE",
+      "https://plimsoll-protocol.github.io/plimsoll-app/asset/?sac=CASSETTWO",
+    ]);
+    const listed = entries.find((entry) => String(entry.url).endsWith("CASSETTWO"));
+    expect(listed?.lastModified).toEqual(new Date("2026-11-01T00:00:00Z"));
+  });
+
+  it("keeps the static routes when the indexer cannot be read", async () => {
+    config.basePath = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
+    config.indexerUrl = "https://indexer.example";
+    const entries = await sitemap();
+    expect(entries).toHaveLength(PUBLIC_ROUTES.length);
+    expect(entries.map((entry) => entry.url)).toEqual(PUBLIC_ROUTES.map((route) => publicUrl(route)));
   });
 });
