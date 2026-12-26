@@ -12,6 +12,9 @@ import {
   type CoverageStatus,
   Tier,
 } from "@plimsoll/sdk";
+import { PlimsollMark } from "./PlimsollMark";
+
+export { PlimsollMark };
 
 /**
  * Copies text via a hidden offscreen textarea when the async Clipboard API is

@@ -88,6 +88,10 @@ export function assetFixture(sac: string): IndexerAsset {
   };
 }
 
+/**
+ * Answers the indexer endpoints the pages use with fixed data, so an
+ * accessibility run never depends on the network or on testnet state.
+ */
 export async function mockIndexer(page: Page): Promise<void> {
   await page.route("**/v1/**", async (route) => {
     const { pathname } = new URL(route.request().url());
