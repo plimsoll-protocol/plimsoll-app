@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DEFAULT_REFRESH,
-  REFRESH_OPTIONS,
-  type RefreshInterval,
-} from "../lib/refresh-interval";
+import { DEFAULT_REFRESH, REFRESH_OPTIONS, type RefreshInterval } from "../lib/refresh-interval";
 
 // ── Storage helpers ──────────────────────────────────────────────────────────
 

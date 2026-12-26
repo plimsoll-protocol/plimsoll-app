@@ -59,7 +59,7 @@ export function usePrefetchAssets(sacs: readonly string[]): void {
     return () => {
       for (const link of inserted) link.parentNode?.removeChild(link);
     };
-  // Re-run only when the sac list identity changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Re-run only when the sac list identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sacs.join(",")]);
 }

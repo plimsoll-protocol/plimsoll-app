@@ -10,6 +10,7 @@ import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from 
 import { isReporterRole } from "@/lib/reporters";
 import { paginate, reporterFromSearch } from "@/lib/reporter-profile";
 import { DecayChart, type DecayPoint } from "@/components/DecayChart";
+import { logger } from "@/lib/logger";
 
 export default function ReporterPage() {
   return (
@@ -35,6 +36,12 @@ function ReporterDetail() {
       <p className="sub">
         <Link href="/reporters/">Reporters</Link>
         {address ? <> / {shortAddress(address, 6)}</> : null}
+        {address ? (
+          <>
+            {" · "}
+            <Link href={`/reporters/${encodeURIComponent(address)}/analytics/`}>Analytics</Link>
+          </>
+        ) : null}
       </p>
       {query.ok ? (
         <ReporterProfile key={address} address={address} />
@@ -68,7 +75,7 @@ function ReporterProfile({ address }: { address: string }) {
         if (!cancelled) setEntry(list?.find((r) => r.address === address) ?? null);
       })
       .catch((err: unknown) => {
-        console.warn("Could not load the reporter registry", err);
+        logger.warn("Could not load the reporter registry", err);
         if (!cancelled) setEntry(null);
       });
     loadReporterAssets(address)
@@ -135,14 +142,12 @@ function ReporterProfile({ address }: { address: string }) {
           </p>
           <DecayChart
             now={now}
-            points={data.assets.map(
-              (a): DecayPoint => ({
-                sac: a.sac,
-                code: a.code ?? null,
-                bps: a.bps ?? null,
-                latestPostedAt: a.latestPostedAt,
-              }),
-            )}
+            points={data.assets.map((a): DecayPoint => ({
+              sac: a.sac,
+              code: a.code ?? null,
+              bps: a.bps ?? null,
+              latestPostedAt: a.latestPostedAt,
+            }))}
           />
         </section>
       ) : null}
@@ -238,7 +243,8 @@ function ReporterProfile({ address }: { address: string }) {
                       <th scope="row">
                         <Link href={`/asset/?sac=${row.sac}`}>
                           {row.code ?? <span className="mono">{shortAddress(row.sac, 6)}</span>}
-                        </Link>
+                        </Link>{" "}
+                        <CopyButton value={row.sac} label="asset contract id" variant="icon" />
                         {row.code ? (
                           <div className="sub mono">{shortAddress(row.sac, 6)}</div>
                         ) : null}

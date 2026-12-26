@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AssetCard } from "@/components/AssetCard";
-import { CoverageLegend, Skeleton, nowSecs } from "@/components/ui";
+import { VirtualizedAssetGrid } from "@/components/VirtualizedAssetGrid";
+import { CoverageLegend, Skeleton, TierLegend, nowSecs } from "@/components/ui";
 import { RefreshControls } from "@/components/RefreshControls";
 import {
   MAX_COMPARE,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/compare";
 import { config } from "@/lib/config";
 import { loadAssets, loadAsset, type AssetView } from "@/lib/data";
+import { readAssetSnapshot, saveAssetSnapshot } from "@/lib/asset-cache";
 import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { clearLastAsset, getLastAsset, attemptRestore } from "@/lib/session";
 import { Tier, tierLabel } from "@plimsoll/sdk";
@@ -118,11 +120,25 @@ function Dashboard() {
   const [assets, setAssets] = useState<AssetView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(nowSecs());
+  const [offline, setOffline] = useState(false);
+  const [snapshotAt, setSnapshotAt] = useState<number | null>(null);
+  const [usingSnapshot, setUsingSnapshot] = useState(false);
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
   const cancelRef = useRef<(() => void) | null>(null);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const update = () => setOffline(typeof navigator !== "undefined" && !navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
 
   const fetch = useCallback(() => {
     if (cancelRef.current) cancelRef.current();
@@ -136,10 +152,22 @@ function Dashboard() {
           setAssets(list);
           setNow(nowSecs());
           setError(null);
+          setUsingSnapshot(false);
+          setSnapshotAt(Date.now());
+          saveAssetSnapshot(list);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+        if (cancelled) return;
+        const snapshot = readAssetSnapshot();
+        if (snapshot && snapshot.assets.length > 0) {
+          setAssets(snapshot.assets);
+          setSnapshotAt(snapshot.savedAt);
+          setUsingSnapshot(true);
+          setError(null);
+          return;
+        }
+        setError(err instanceof Error ? err.message : String(err));
       });
   }, []);
 
@@ -150,18 +178,6 @@ function Dashboard() {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setDebouncedQuery(value), 200);
   };
-
-  useEffect(() => {
-    if (restorationAttempted) return;
-    restorationAttempted = true;
-
-    void attemptRestore({
-      getStored: getLastAsset,
-      clearStored: clearLastAsset,
-      loadAsset,
-      navigate: (sac) => router.push(`/asset/?sac=${sac}`),
-    });
-  }, [router]);
 
   useEffect(() => {
     if (restorationAttempted) return;
@@ -213,6 +229,7 @@ function Dashboard() {
       </section>
 
       <CoverageLegend />
+      <TierLegend />
 
       <div className="spread mt">
         <h2 style={{ margin: 0 }}>Listed assets</h2>
@@ -231,6 +248,14 @@ function Dashboard() {
           />
         </div>
       </div>
+
+      {offline || usingSnapshot ? (
+        <p className="notice notice-warn mt" role="status" data-testid="offline-dashboard-notice">
+          {offline ? "Offline." : "Showing saved data."}
+          {snapshotAt ? ` Last updated ${new Date(snapshotAt).toLocaleString()}.` : ""}
+          {usingSnapshot ? " Live data could not be loaded." : ""}
+        </p>
+      ) : null}
 
       {assets !== null ? (
         <div className="mt" style={{ maxWidth: 480 }}>
@@ -292,34 +317,60 @@ function Dashboard() {
         </p>
       ) : null}
 
-      <div className="grid mt" aria-busy={assets === null}>
-        {assets === null && !error
-          ? [0, 1].map((i) => (
-              <div className="card" key={i} style={{ display: "grid", gap: 12 }}>
-                <Skeleton height={26} width="40%" />
-                <Skeleton height={36} width="55%" />
-                <Skeleton height={14} />
-                <Skeleton height={14} width="70%" />
-              </div>
-            ))
-          : filtered?.map((a) => (
-              <AssetCard
-                key={a.sac}
-                asset={a}
-                now={now}
-                selection={{
-                  checked: selected.includes(a.sac),
-                  disabled: full && !selected.includes(a.sac),
-                  onToggle: () => toggle(a.sac),
-                }}
-              />
-            ))}
-      </div>
+      {filtered && filtered.length > 80 ? (
+        <div className="mt">
+          <p id="asset-list-help" className="sr-only">
+            Scroll this list to browse all assets. Keyboard focus makes every result available for
+            sequential navigation.
+          </p>
+          <VirtualizedAssetGrid
+            count={filtered.length}
+            label={`Listed assets, ${filtered.length} results`}
+            instructionsId="asset-list-help"
+            renderItem={(index) => {
+              const a = filtered[index]!;
+              return (
+                <AssetCard
+                  asset={a}
+                  now={now}
+                  selection={{
+                    checked: selected.includes(a.sac),
+                    disabled: full && !selected.includes(a.sac),
+                    onToggle: () => toggle(a.sac),
+                  }}
+                />
+              );
+            }}
+          />
+        </div>
+      ) : (
+        <div className="grid mt" aria-busy={assets === null}>
+          {assets === null && !error
+            ? [0, 1].map((i) => (
+                <div className="card" key={i} style={{ display: "grid", gap: 12 }}>
+                  <Skeleton height={26} width="40%" />
+                  <Skeleton height={36} width="55%" />
+                  <Skeleton height={14} />
+                  <Skeleton height={14} width="70%" />
+                </div>
+              ))
+            : filtered?.map((a) => (
+                <AssetCard
+                  key={a.sac}
+                  asset={a}
+                  now={now}
+                  selection={{
+                    checked: selected.includes(a.sac),
+                    disabled: full && !selected.includes(a.sac),
+                    onToggle: () => toggle(a.sac),
+                  }}
+                />
+              ))}
+        </div>
+      )}
 
       {filtered && filtered.length === 0 && debouncedQuery.trim() ? (
-        <p className="notice notice-info mt">
-          No assets match &ldquo;{debouncedQuery}&rdquo;.
-        </p>
+        <p className="notice notice-info mt">No assets match &ldquo;{debouncedQuery}&rdquo;.</p>
       ) : null}
 
       {assets && filtered!.length === 0 && !debouncedQuery.trim() ? (

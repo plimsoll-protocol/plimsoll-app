@@ -41,7 +41,10 @@ describe("RpcCache", () => {
       .fn()
       .mockResolvedValueOnce("v1")
       .mockImplementationOnce(
-        () => new Promise<string>((res) => { resolveRevalidation = res; }),
+        () =>
+          new Promise<string>((res) => {
+            resolveRevalidation = res;
+          }),
       );
 
     await cache.get("key", fetch);
@@ -68,11 +71,7 @@ describe("RpcCache", () => {
     vi.advanceTimersByTime(2_000);
     fetch.mockResolvedValue("v2");
 
-    await Promise.all([
-      cache.get("key", fetch),
-      cache.get("key", fetch),
-      cache.get("key", fetch),
-    ]);
+    await Promise.all([cache.get("key", fetch), cache.get("key", fetch), cache.get("key", fetch)]);
     // Only 1 background revalidation should fire (second call does not start another)
     expect(fetch).toHaveBeenCalledTimes(2);
     vi.useRealTimers();

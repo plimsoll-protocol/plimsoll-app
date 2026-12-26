@@ -1,10 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import {
-  DisputeConfirmModal,
-  type DisputedReportDetails,
-} from "../components/DisputeConfirmModal";
+import { DisputeConfirmModal, type DisputedReportDetails } from "../components/DisputeConfirmModal";
 import { Tier } from "@plimsoll/sdk";
 
 describe("DisputeConfirmModal", () => {

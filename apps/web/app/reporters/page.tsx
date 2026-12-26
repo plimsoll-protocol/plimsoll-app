@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ago, shortAddress, type IndexerReporter } from "@plimsoll/sdk";
 import { Breadcrumb } from "@/components/Breadcrumb";
-import { Skeleton, nowSecs } from "@/components/ui";
+import { CsvExportButton } from "@/components/CsvExportButton";
+import { CopyButton, Skeleton, nowSecs } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporters } from "@/lib/data";
 import { reporterHref } from "@/lib/reporter-profile";
@@ -29,6 +30,7 @@ import {
 } from "@/lib/reporters";
 import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { RefreshControls } from "@/components/RefreshControls";
+import { useVirtualWindow } from "@/components/virtualization";
 
 type InTableSort = "name" | "stake" | "reports" | "disputes" | "reputation" | "updated";
 
@@ -36,6 +38,10 @@ function formatStake(stroops: string | undefined): string {
   if (stroops === undefined) return "—";
   const n = Number(BigInt(stroops)) / 1e7;
   return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })} XLM`;
+}
+
+function reporterName(r: IndexerReporter): string {
+  return r.name || shortAddress(r.address, 6);
 }
 
 function SortTh({
@@ -56,12 +62,12 @@ function SortTh({
   const active = col === current;
   const arrow = active ? (dir === "asc" ? " ↑" : " ↓") : "";
   return (
-    <th scope="col" title={tooltip}>
-      <button
-        className="sort-btn"
-        onClick={() => onSort(col)}
-        aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
-      >
+    <th
+      scope="col"
+      title={tooltip}
+      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button type="button" className="sort-btn" onClick={() => onSort(col)}>
         {label}
         {arrow}
       </button>
@@ -93,7 +99,7 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
   const rows = [...group.reporters].sort((a, b) => {
     const sign = sortDir === "asc" ? 1 : -1;
     if (sortKey === "stake") {
-      return (Number(BigInt(a.stake ?? "0") - BigInt(b.stake ?? "0"))) * sign;
+      return Number(BigInt(a.stake ?? "0") - BigInt(b.stake ?? "0")) * sign;
     }
     if (sortKey === "reports") return ((a.reports ?? 0) - (b.reports ?? 0)) * sign;
     if (sortKey === "disputes") return ((a.disputes ?? 0) - (b.disputes ?? 0)) * sign;
@@ -115,13 +121,42 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
       a.address.localeCompare(b.address) * sign
     );
   });
+  const {
+    ref: virtualRef,
+    range: virtualRange,
+    onScroll: virtualOnScroll,
+    onFocusCapture: virtualOnFocusCapture,
+    onBlurCapture: virtualOnBlurCapture,
+  } = useVirtualWindow(rows.length, 56);
+  const windowed = rows.length > 80;
+  const first = windowed ? virtualRange.start : 0;
+  const last = windowed ? virtualRange.end : rows.length;
+  const visibleRows = rows.slice(first, last);
+  const columns = hasExtended ? 7 : 3;
 
   return (
-    <div className="table-wrap">
-      <table>
+    <div
+      ref={virtualRef}
+      className={`table-wrap${windowed ? " virtualized-scroll virtualized-table" : ""}`}
+      onScroll={windowed ? virtualOnScroll : undefined}
+      onFocusCapture={
+        windowed
+          ? (event) => {
+              if (event.target instanceof Element && event.target.closest("tbody")) {
+                virtualOnFocusCapture();
+              }
+            }
+          : undefined
+      }
+      onBlurCapture={windowed ? virtualOnBlurCapture : undefined}
+    >
+      <table aria-rowcount={windowed ? rows.length + 1 : undefined}>
         <caption className="sr-only">
           Registered {group.heading.toLowerCase()}, with their Stellar account and the last update
           to their entry
+          {windowed
+            ? `. Showing rows ${first + 1}–${last} of ${rows.length}; keyboard focus exposes all rows.`
+            : "."}
         </caption>
         <thead>
           <tr>
@@ -170,10 +205,19 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((reporter) => {
+          {windowed && virtualRange.top > 0 ? (
+            <tr aria-hidden="true">
+              <td colSpan={columns} style={{ height: virtualRange.top, padding: 0, border: 0 }} />
+            </tr>
+          ) : null}
+          {visibleRows.map((reporter, index) => {
             const at = updatedAt(reporter.updated_at);
             return (
-              <tr key={reporter.address}>
+              <tr
+                key={reporter.address}
+                aria-rowindex={windowed ? first + index + 2 : undefined}
+                className={windowed ? "virtualized-reporter-row" : undefined}
+              >
                 <td>
                   <Link href={reporterHref(reporter.address)}>
                     {reporter.name || shortAddress(reporter.address, 6)}
@@ -188,20 +232,17 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
                     title={reporter.address}
                   >
                     {shortAddress(reporter.address, 8)}
-                  </a>
+                  </a>{" "}
+                  <CopyButton value={reporter.address} label="reporter address" variant="icon" />
                 </td>
                 {hasExtended ? (
                   <>
                     <td className="num">{formatStake(reporter.stake)}</td>
                     <td className="num">
-                      {reporter.reports !== undefined
-                        ? reporter.reports.toLocaleString()
-                        : "—"}
+                      {reporter.reports !== undefined ? reporter.reports.toLocaleString() : "—"}
                     </td>
                     <td className="num">
-                      {reporter.disputes !== undefined
-                        ? reporter.disputes.toLocaleString()
-                        : "—"}
+                      {reporter.disputes !== undefined ? reporter.disputes.toLocaleString() : "—"}
                     </td>
                     <td className="num" title={REPUTATION_TOOLTIP}>
                       {reputationText(reporter)}
@@ -220,6 +261,14 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
               </tr>
             );
           })}
+          {windowed && virtualRange.bottom > 0 ? (
+            <tr aria-hidden="true">
+              <td
+                colSpan={columns}
+                style={{ height: virtualRange.bottom, padding: 0, border: 0 }}
+              />
+            </tr>
+          ) : null}
         </tbody>
       </table>
     </div>
@@ -282,11 +331,7 @@ export default function ReportersPage() {
           <div className="eyebrow">Reporter registry</div>
           <h1 style={{ margin: 0 }}>Reporters</h1>
         </div>
-        <RefreshControls
-          interval={intervalValue}
-          onChange={setIntervalValue}
-          onRefresh={refresh}
-        />
+        <RefreshControls interval={intervalValue} onChange={setIntervalValue} onRefresh={refresh} />
       </div>
       <p className="sub" style={{ maxWidth: 680 }}>
         Reserve figures carry the weight of whoever signed them. These are the auditors,
@@ -416,18 +461,42 @@ export default function ReportersPage() {
         </div>
       ) : null}
 
-      {groups.map((group) => (
-        <section key={group.role} className="mt" aria-labelledby={`role-${group.role}`}>
-          <div className="spread">
-            <h2 id={`role-${group.role}`} style={{ margin: 0 }}>
-              {group.heading}
-            </h2>
-            <span className="sub">{group.reporters.length} registered</span>
-          </div>
-          <p className="sub">{group.description}</p>
-          <ReporterTable group={group} now={now} />
-        </section>
-      ))}
+      {groups.map((group) => {
+        const rows = group.reporters.map((r) => {
+          const at = updatedAt(r.updated_at);
+          return {
+            role: group.heading,
+            name: reporterName(r),
+            address: r.address,
+            stake: formatStake(r.stake),
+            reports: r.reports !== undefined ? r.reports.toLocaleString() : "—",
+            disputes: r.disputes !== undefined ? r.disputes.toLocaleString() : "—",
+            reputation: reputationText(r),
+            lastUpdate: at ? new Date(at.epoch * 1000).toISOString().slice(0, 10) : "—",
+          };
+        });
+        return (
+          <section key={group.role} className="mt" aria-labelledby={`role-${group.role}`}>
+            <div className="spread">
+              <div>
+                <h2 id={`role-${group.role}`} style={{ margin: 0 }}>
+                  {group.heading}
+                </h2>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <CsvExportButton
+                  rows={rows}
+                  filename={`plimsoll-reporters-${group.role}`}
+                  label="Export CSV"
+                />
+              </div>
+              <span className="sub">{group.reporters.length} registered</span>
+            </div>
+            <p className="sub">{group.description}</p>
+            <ReporterTable group={group} now={now} />
+          </section>
+        );
+      })}
     </>
   );
 }

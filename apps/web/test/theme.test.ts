@@ -83,7 +83,10 @@ function createMockElement(nodeName: string): MockElement {
       attributes[name.toLowerCase()] = String(val);
       if (name.toLowerCase() === "class") {
         classes.clear();
-        String(val).split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
+        String(val)
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
       }
     },
     removeAttribute: (name) => {

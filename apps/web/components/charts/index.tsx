@@ -37,31 +37,41 @@ export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?
 
     const fontSize = 11;
     ctx.font = `${fontSize}px var(--sans)`;
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink-3") || "#6f7b87";
+    ctx.fillStyle =
+      getComputedStyle(document.documentElement).getPropertyValue("--ink-3") || "#6f7b87";
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
 
     data.forEach((d, i) => {
-      const x = padding.left + i * (chartWidth / data.length) + (chartWidth / data.length) / 2;
+      const x = padding.left + i * (chartWidth / data.length) + chartWidth / data.length / 2;
       const barHeight = (d.value / maxValue) * chartHeight;
       const y = padding.top + chartHeight - barHeight;
 
       const gradient = ctx.createLinearGradient(0, y, 0, y + barHeight);
-      gradient.addColorStop(0, getComputedStyle(document.documentElement).getPropertyValue("--sea") || "#1d4e73");
-      gradient.addColorStop(1, getComputedStyle(document.documentElement).getPropertyValue("--sea-bg") || "#e5eef5");
+      gradient.addColorStop(
+        0,
+        getComputedStyle(document.documentElement).getPropertyValue("--sea") || "#1d4e73",
+      );
+      gradient.addColorStop(
+        1,
+        getComputedStyle(document.documentElement).getPropertyValue("--sea-bg") || "#e5eef5",
+      );
       ctx.fillStyle = gradient;
       ctx.fillRect(x - barWidth / 2, y, barWidth, barHeight);
 
       if (d.value > 0) {
-        ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink") || "#0f1d2b";
+        ctx.fillStyle =
+          getComputedStyle(document.documentElement).getPropertyValue("--ink") || "#0f1d2b";
         ctx.fillText(d.value.toString(), x, y - 16);
       }
 
-      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink-3") || "#6f7b87";
+      ctx.fillStyle =
+        getComputedStyle(document.documentElement).getPropertyValue("--ink-3") || "#6f7b87";
       ctx.fillText(d.label, x, padding.top + chartHeight + 6);
     });
 
-    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--line") || "#e2ddd3";
+    ctx.strokeStyle =
+      getComputedStyle(document.documentElement).getPropertyValue("--line") || "#e2ddd3";
     ctx.beginPath();
     ctx.moveTo(padding.left, padding.top);
     ctx.lineTo(padding.left, padding.top + chartHeight);
@@ -109,7 +119,7 @@ export function ChartPie({
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    data.forEach((d, i) => {
+    data.forEach((d) => {
       const sliceAngle = (d.value / total) * 2 * Math.PI;
       const endAngle = startAngle + sliceAngle;
 
@@ -140,7 +150,8 @@ export function ChartPie({
       const x = legendX + i * 120;
       ctx.fillStyle = d.color;
       ctx.fillRect(x, legendY - 6, 12, 12);
-      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--ink-2") || "#44515f";
+      ctx.fillStyle =
+        getComputedStyle(document.documentElement).getPropertyValue("--ink-2") || "#44515f";
       ctx.fillText(`${d.label} (${d.value})`, x + 18, legendY);
     });
   }, [data, height]);
