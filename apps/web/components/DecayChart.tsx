@@ -139,9 +139,7 @@ export function DecayChart({ points, now }: { points: DecayPoint[]; now: number 
           strokeWidth={1}
         />
       </svg>
-      <figcaption
-        style={{ fontSize: 12, color: "var(--color-text-sub, #6b7280)", marginTop: 4 }}
-      >
+      <figcaption style={{ fontSize: 12, color: "var(--color-text-sub, #6b7280)", marginTop: 4 }}>
         Each bar shows how many days have passed since this reporter last posted for that asset.
         Taller bars mean the report is older. Darker bars have higher current coverage.
       </figcaption>

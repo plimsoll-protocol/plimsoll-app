@@ -1,0 +1,50 @@
+name: Lighthouse
+
+# Builds the static export, audits the home page and the integrator page with
+# Lighthouse CI, and fails the job when a category score is below the threshold
+# in lighthouserc.json. The assertions are errors, so a failing audit blocks a
+# pull request merge. Reports are uploaded as a workflow artifact.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: Lighthouse performance audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build web
+        run: npm run build -w @plimsoll/web
+      - name: Serve the static export
+        run: node apps/web/e2e/static-server.mjs apps/web/out 4173 &
+      - name: Wait for the server
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4173/ >/dev/null && exit 0
+            sleep 1
+          done
+          echo "static server did not start" >&2
+          exit 1
+      - name: Run Lighthouse CI
+        run: npx --yes @lhci/cli@0.18.0 autorun --config=./lighthouserc.json
+      - name: Upload the Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: lighthouse-report/
+          retention-days: 7

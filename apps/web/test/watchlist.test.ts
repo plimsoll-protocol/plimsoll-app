@@ -1,11 +1,16 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   addWatch,
+  coverageDroppedBelow,
   isWatching,
   listWatched,
   removeWatch,
   notifyIfUnder,
   notificationPermission,
+  parseThresholdPct,
+  setWatchThreshold,
+  thresholdPctLabel,
+  watchThreshold,
 } from "../lib/watchlist";
 
 // A minimal in-memory localStorage stand-in
@@ -13,11 +18,17 @@ function makeStore(): Storage {
   const data = new Map<string, string>();
   return {
     getItem: (k) => data.get(k) ?? null,
-    setItem: (k, v) => { data.set(k, v); },
-    removeItem: (k) => { data.delete(k); },
+    setItem: (k, v) => {
+      data.set(k, v);
+    },
+    removeItem: (k) => {
+      data.delete(k);
+    },
     clear: () => data.clear(),
     key: (i) => [...data.keys()][i] ?? null,
-    get length() { return data.size; },
+    get length() {
+      return data.size;
+    },
   };
 }
 
@@ -80,6 +91,16 @@ describe("watchlist storage", () => {
   });
 });
 
+describe("coverage change detection", () => {
+  it("only reports a transition into under-backed status", () => {
+    expect(coverageDroppedBelow("covered", "under")).toBe(true);
+    expect(coverageDroppedBelow("stale", "under")).toBe(true);
+    expect(coverageDroppedBelow("under", "under")).toBe(false);
+    expect(coverageDroppedBelow(undefined, "under")).toBe(false);
+    expect(coverageDroppedBelow("under", "covered")).toBe(false);
+  });
+});
+
 describe("notifyIfUnder", () => {
   it("does nothing when Notification is unavailable", () => {
     // jsdom does not define Notification by default; just ensure no throw.
@@ -88,5 +109,29 @@ describe("notifyIfUnder", () => {
 
   it("notificationPermission returns unavailable when Notification is not defined", () => {
     expect(notificationPermission()).toBe("unavailable");
+  });
+});
+
+describe("coverage threshold configurator (#229)", () => {
+  it("parses percent to exact bps", () => {
+    expect(parseThresholdPct("100")).toBe(10_000);
+    expect(parseThresholdPct("97.5%")).toBe(9_750);
+    expect(parseThresholdPct("0.01")).toBe(1);
+    expect(() => parseThresholdPct("97.555")).toThrow(/two decimals/);
+    expect(() => parseThresholdPct("1000.01")).toThrow(/1000/);
+    expect(() => parseThresholdPct("-5")).toThrow();
+  });
+  it("labels bps as percent", () => {
+    expect(thresholdPctLabel(10_000)).toBe("100%");
+    expect(thresholdPctLabel(9_750)).toBe("97.5%");
+  });
+  it("persists a per-asset threshold independently", () => {
+    setWatchThreshold("CAAA", "USD", 9_500);
+    setWatchThreshold("CBBB", "EUR", 10_500);
+    expect(watchThreshold("CAAA")).toBe(9_500);
+    expect(watchThreshold("CBBB")).toBe(10_500);
+    setWatchThreshold("CAAA", "USD", 9_000);
+    expect(watchThreshold("CAAA")).toBe(9_000);
+    expect(listWatched()).toHaveLength(2);
   });
 });

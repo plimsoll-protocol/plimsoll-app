@@ -7,11 +7,7 @@ describe("Breadcrumb", () => {
   it("labels the trail and links every level above the current page", () => {
     const html = renderToStaticMarkup(
       createElement(Breadcrumb, {
-        items: [
-          { label: "Home", href: "/" },
-          { label: "Assets", href: "/" },
-          { label: "PUSD" },
-        ],
+        items: [{ label: "Home", href: "/" }, { label: "Assets", href: "/" }, { label: "PUSD" }],
       }),
     );
     expect(html).toContain('aria-label="breadcrumb"');
@@ -22,10 +18,7 @@ describe("Breadcrumb", () => {
   it("renders the current page as plain text, not a link", () => {
     const html = renderToStaticMarkup(
       createElement(Breadcrumb, {
-        items: [
-          { label: "Home", href: "/" },
-          { label: "Reporters" },
-        ],
+        items: [{ label: "Home", href: "/" }, { label: "Reporters" }],
       }),
     );
     expect(html).toContain('<span aria-current="page">Reporters</span>');
@@ -36,10 +29,7 @@ describe("Breadcrumb", () => {
   it("adds a collapsed marker only when there are middle levels to hide", () => {
     const two = renderToStaticMarkup(
       createElement(Breadcrumb, {
-        items: [
-          { label: "Home", href: "/" },
-          { label: "Reporters" },
-        ],
+        items: [{ label: "Home", href: "/" }, { label: "Reporters" }],
       }),
     );
     const four = renderToStaticMarkup(

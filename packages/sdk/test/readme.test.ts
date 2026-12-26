@@ -13,7 +13,12 @@ const examples = readdirSync(new URL("examples/", pkg))
 
 describe("README", () => {
   it("has examples to check", () => {
-    expect(examples.map((e) => e.name).sort()).toEqual(["indexer.ts", "read.ts", "verify.ts"]);
+    expect(examples.map((e) => e.name).sort()).toEqual([
+      "compose.ts",
+      "indexer.ts",
+      "read.ts",
+      "verify.ts",
+    ]);
   });
 
   it.each(examples)("shows examples/$name verbatim", ({ source }) => {

@@ -8,6 +8,7 @@ import { assetFromSearch } from "@/lib/asset-query";
 import { config, explorer } from "@/lib/config";
 import { loadIndexerStatus, type IndexerStatus } from "@/lib/data";
 import { handleGlobalShortcut } from "@/lib/keyboard-shortcuts";
+import { RPC_POLL_MS, loadRpcStatus, rpcStatusLabel, type RpcStatus } from "@/lib/rpc-status";
 import { toggleTheme } from "@/lib/theme";
 import { SearchPalette } from "./SearchPalette";
 import { ShortcutDialog } from "./ShortcutDialog";
@@ -18,8 +19,10 @@ const NAV = [
   { href: "/", label: "Assets" },
   { href: "/reporters/", label: "Reporters" },
   { href: "/mainnet/", label: "Mainnet watch" },
+  { href: "/analytics/", label: "Analytics" },
   { href: "/report/", label: "Post a report" },
   { href: "/list/", label: "List an asset" },
+  { href: "/stake/", label: "Reporter stake" },
   { href: "/integrate/", label: "Integrate" },
   { href: "/about/", label: "How it works" },
   { href: "/settings/", label: "Alert settings" },
@@ -103,6 +106,7 @@ export function Header() {
     nav.current?.querySelector<HTMLElement>("a")?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         setOpen(false);
         button.current?.focus();
       }
@@ -151,17 +155,6 @@ export function Header() {
           ) : null}
         </form>
         <SearchPalette />
-        <button
-          ref={button}
-          type="button"
-          className="nav-toggle secondary"
-          aria-expanded={open}
-          aria-controls="site-nav"
-          onClick={() => setOpen((o) => !o)}
-        >
-          {open ? "Close" : "Menu"}
-          <span className="sr-only"> navigation</span>
-        </button>
         <div className="header-actions">
           <ThemeToggle />
           <button
@@ -269,7 +262,62 @@ export function IndexerStatusIndicator({
   );
 }
 
-export function Footer({ status }: { status?: IndexerStatus | null }) {
+/**
+ * Footer indicator for the Stellar RPC endpoint the app reads from. Probes
+ * `getHealth` on mount and then every RPC_POLL_MS (skipping hidden tabs), so
+ * a dead endpoint shows as unreachable instead of pages failing silently.
+ * Passing `status` renders that state without probing (tests, stories).
+ */
+export function RpcStatusIndicator({ status: initialStatus }: { status?: RpcStatus }) {
+  const [status, setStatus] = useState<RpcStatus>(initialStatus ?? { state: "checking" });
+  const [prevInitial, setPrevInitial] = useState(initialStatus);
+
+  if (prevInitial !== initialStatus) {
+    setPrevInitial(initialStatus);
+    if (initialStatus) setStatus(initialStatus);
+  }
+
+  useEffect(() => {
+    if (initialStatus !== undefined) return;
+    let cancelled = false;
+    const probe = () => {
+      if (document.hidden) return;
+      loadRpcStatus().then((s) => {
+        if (!cancelled) setStatus(s);
+      });
+    };
+    probe();
+    const timer = setInterval(probe, RPC_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [initialStatus]);
+
+  const dot =
+    status.state === "connected" ? "ok" : status.state === "checking" ? "lagging" : "unreachable";
+
+  return (
+    <span
+      className={`rpc-status ${status.state}`}
+      data-testid="rpc-status"
+      data-status={status.state}
+      role="status"
+      aria-live="polite"
+    >
+      <span className={`status-dot status-dot-${dot}`} aria-hidden="true" />
+      <span>{rpcStatusLabel(status, config.networkName)}</span>
+    </span>
+  );
+}
+
+export function Footer({
+  status,
+  rpcStatus,
+}: {
+  status?: IndexerStatus | null;
+  rpcStatus?: RpcStatus;
+}) {
   return (
     <footer className="site-footer">
       <div className="wrap">
@@ -277,8 +325,10 @@ export function Footer({ status }: { status?: IndexerStatus | null }) {
           Plimsoll — reserve coverage for Stellar-issued assets. Unaudited software on{" "}
           {config.networkName}.
         </span>
+        <RpcStatusIndicator status={rpcStatus} />
         <IndexerStatusIndicator status={status} />
         <span className="row">
+          <Link href="/history/">Transaction history</Link>
           <a href={DOCS_URL} target="_blank" rel="noreferrer">
             Docs
           </a>

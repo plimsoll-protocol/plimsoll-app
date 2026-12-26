@@ -1,3 +1,4 @@
+/* eslint-disable no-console */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ASSET_SAC, mockIndexer } from "./fixtures";

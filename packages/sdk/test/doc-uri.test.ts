@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DOC_URI_MAX_BYTES,
-  validateDocUri,
-  type ValidationResult,
-} from "../src/index";
+import { DOC_URI_MAX_BYTES, validateDocUri, type ValidationResult } from "../src/index";
 
 describe("validateDocUri", () => {
   it("accepts an https document link", () => {
