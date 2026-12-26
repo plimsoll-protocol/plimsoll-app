@@ -207,14 +207,15 @@ describe("PlimsollContracts writes", () => {
     expect((tx as Transaction).sequence).toBe("42");
   });
 
-  it("prepares a report dispute from the watcher with the asset and tier", async () => {
+  it("prepares a report dispute from the watcher with the asset and u64 timestamp", async () => {
     const client = new PlimsollContracts(config);
     vi.spyOn(client.server, "getAccount").mockResolvedValue(new Account(source, "1"));
     vi.spyOn(client.server, "prepareTransaction").mockImplementation(
       async (tx) => tx as Transaction,
     );
 
-    const out = await client.prepareDisputeReport(source, sac, Tier.IssuerSigned);
+    const asOf = 1_700_000_000n;
+    const out = await client.prepareDisputeReport(source, sac, asOf);
     const tx = TransactionBuilder.fromXDR(out, config.networkPassphrase) as Transaction;
     const call = invocationOf(out);
     expect(tx.source).toBe(source);
@@ -224,7 +225,7 @@ describe("PlimsollContracts writes", () => {
     expect(call.args).toEqual([
       Address.fromString(source).toScVal(),
       Address.fromString(sac).toScVal(),
-      nativeToScVal(Tier.IssuerSigned, { type: "u32" }),
+      nativeToScVal(asOf, { type: "u64" }),
     ]);
   });
 
