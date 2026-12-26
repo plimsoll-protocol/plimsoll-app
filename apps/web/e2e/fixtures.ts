@@ -1,6 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect } from "@playwright/test";
 import type { IndexerAsset, IndexerReporter } from "@plimsoll/sdk";
 
 /** A real v0.1 testnet SAC, so the asset page accepts it as a query value. */
@@ -106,28 +104,4 @@ export async function mockIndexer(page: Page): Promise<void> {
     }
     return route.fulfill({ status: 404, json: { error: "not mocked" } });
   });
-}
-
-export async function expectNoCriticalA11yViolations(page: Page, label: string): Promise<void> {
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
-
-  for (const violation of results.violations) {
-    const selectors = violation.nodes.flatMap((node) => node.target).join(", ");
-    console.log(
-      `[a11y:${label}] ${violation.id} (impact: ${violation.impact ?? "unknown"}) — ` +
-        `${violation.help} — ${selectors}`,
-    );
-  }
-
-  const critical = results.violations
-    .filter((violation) => violation.impact === "critical")
-    .map((violation) => ({
-      id: violation.id,
-      impact: violation.impact,
-      selectors: violation.nodes.flatMap((node) => node.target),
-    }));
-
-  expect(critical, `critical accessibility violations on the ${label} page`).toEqual([]);
 }
