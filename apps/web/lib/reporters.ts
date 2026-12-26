@@ -24,7 +24,7 @@ export interface ReporterGroup {
   reporters: IndexerReporter[];
 }
 
-/** Sort direction for the extended reputation/stats columns in the reporter table. */
+/** Sort direction for in-table column sorts (reputation, name). */
 export type SortDirection = "asc" | "desc";
 
 /** What the Reputation column header tells a reader it is. */
@@ -65,13 +65,15 @@ export function sortReporters(
     if (sort === "reputation") {
       const scoreA = reputationOf(a);
       const scoreB = reputationOf(b);
-      if (scoreA === null && scoreB === null) return byName(a, b);
-      if (scoreA === null) return 1;
-      if (scoreB === null) return -1;
-      if (scoreA !== scoreB) return (scoreA - scoreB) * sign;
-      return byName(a, b);
+      if (scoreA !== scoreB) {
+        if (scoreA === null) return 1;
+        if (scoreB === null) return -1;
+        return (scoreA - scoreB) * sign;
+      }
+    } else {
+      return byName(a, b) * sign;
     }
-    return sign * byName(a, b);
+    return byName(a, b);
   });
 }
 
@@ -80,9 +82,9 @@ export function isReporterRole(value: string): value is ReporterRole {
 }
 
 /**
- * Split the registry into one group per role, in a fixed order. The input list
- * is assumed to be pre-filtered and pre-sorted by the caller; reporters are
- * placed into groups preserving that order.
+ * Split the registry into one group per role, in a fixed order so the page
+ * does not reshuffle between loads. A role this build does not know (a newer
+ * indexer) is skipped rather than shown without a heading.
  */
 export function groupReporters(list: readonly IndexerReporter[]): ReporterGroup[] {
   const groups: ReporterGroup[] = REPORTER_ROLES.map((role) => ({
@@ -110,9 +112,7 @@ export function updatedAt(iso: string | undefined): { iso: string; epoch: number
   return { iso, epoch: Math.floor(ms / 1000) };
 }
 
-// ---- Filter-panel API -------------------------------------------------------
-
-/** Orderings offered by the reporter directory filter panel. */
+/** Orderings offered by the reporter directory. */
 export type ReporterSort = "name" | "recent";
 
 export const REPORTER_SORTS: readonly ReporterSort[] = ["name", "recent"];
@@ -135,10 +135,6 @@ export function parseReporterSort(value: string | null | undefined): ReporterSor
   return (REPORTER_SORTS as readonly string[]).includes(value ?? "")
     ? (value as ReporterSort)
     : DEFAULT_REPORTER_FILTER.sort;
-}
-
-export function isReporterSort(value: string): value is ReporterSort {
-  return (REPORTER_SORTS as readonly string[]).includes(value);
 }
 
 /**
@@ -183,8 +179,6 @@ export function filterReporters(
   );
   return out;
 }
-
-// ---- Filter-panel state storage ---------------------------------------------
 
 /** localStorage key for whether the filter panel is expanded. */
 export const FILTER_PANEL_STORAGE_KEY = "plimsoll:reporters:filter-panel";

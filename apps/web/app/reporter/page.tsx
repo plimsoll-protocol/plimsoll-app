@@ -9,6 +9,8 @@ import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from "@/lib/data";
 import { isReporterRole } from "@/lib/reporters";
 import { paginate, reporterFromSearch } from "@/lib/reporter-profile";
+import { DecayChart, type DecayPoint } from "@/components/DecayChart";
+import { logger } from "@/lib/logger";
 
 export default function ReporterPage() {
   return (
@@ -34,6 +36,12 @@ function ReporterDetail() {
       <p className="sub">
         <Link href="/reporters/">Reporters</Link>
         {address ? <> / {shortAddress(address, 6)}</> : null}
+        {address ? (
+          <>
+            {" · "}
+            <Link href={`/reporters/${encodeURIComponent(address)}/analytics/`}>Analytics</Link>
+          </>
+        ) : null}
       </p>
       {query.ok ? (
         <ReporterProfile key={address} address={address} />
@@ -66,7 +74,8 @@ function ReporterProfile({ address }: { address: string }) {
       .then((list) => {
         if (!cancelled) setEntry(list?.find((r) => r.address === address) ?? null);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        logger.warn("Could not load the reporter registry", err);
         if (!cancelled) setEntry(null);
       });
     loadReporterAssets(address)
@@ -122,6 +131,25 @@ function ReporterProfile({ address }: { address: string }) {
           This address is not an active entry in the reporter registry on {config.networkName}. It
           may have been removed, or it may be an issuer signing its own reports.
         </p>
+      ) : null}
+
+      {data && data.assets.length > 0 ? (
+        <section className="mt" aria-labelledby="decay-h">
+          <h2 id="decay-h">Score decay since last report</h2>
+          <p className="sub">
+            How long ago this reporter last posted for each asset. A tall bar means the report is
+            ageing without an update.
+          </p>
+          <DecayChart
+            now={now}
+            points={data.assets.map((a): DecayPoint => ({
+              sac: a.sac,
+              code: a.code ?? null,
+              bps: a.bps ?? null,
+              latestPostedAt: a.latestPostedAt,
+            }))}
+          />
+        </section>
       ) : null}
 
       <section className="mt" aria-labelledby="assets-h">
@@ -215,7 +243,8 @@ function ReporterProfile({ address }: { address: string }) {
                       <th scope="row">
                         <Link href={`/asset/?sac=${row.sac}`}>
                           {row.code ?? <span className="mono">{shortAddress(row.sac, 6)}</span>}
-                        </Link>
+                        </Link>{" "}
+                        <CopyButton value={row.sac} label="asset contract id" variant="icon" />
                         {row.code ? (
                           <div className="sub mono">{shortAddress(row.sac, 6)}</div>
                         ) : null}

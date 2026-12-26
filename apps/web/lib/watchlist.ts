@@ -17,6 +17,14 @@ export interface WatchedAsset {
   addedAt: number;
 }
 
+/** True only when a previously non-under reading newly becomes under-backed. */
+export function coverageDroppedBelow(
+  previous: CoverageStatus | null | undefined,
+  current: CoverageStatus,
+): boolean {
+  return previous != null && previous !== "under" && current === "under";
+}
+
 const STORAGE_KEY = "plimsoll:watchlist:v1";
 
 function readStore(): WatchedAsset[] {
@@ -80,8 +88,12 @@ export async function requestNotificationPermission(): Promise<boolean> {
   if (typeof Notification === "undefined") return false;
   if (Notification.permission === "granted") return true;
   if (Notification.permission === "denied") return false;
-  const result = await Notification.requestPermission();
-  return result === "granted";
+  try {
+    const result = await Notification.requestPermission();
+    return result === "granted";
+  } catch {
+    return false;
+  }
 }
 
 /** Current browser notification permission state. */
@@ -107,7 +119,10 @@ export function notifyIfUnder(
 ): void {
   if (typeof Notification === "undefined") return;
   if (Notification.permission !== "granted") return;
-  if (status !== "under") return;
+  // A personal threshold above 100% must alert while status is still
+  // "covered", so the bps-vs-threshold check below is the gate. Unknown or
+  // stale readings never alert.
+  if (status === "unknown" || status === "stale") return;
   if (bps == null) return;
 
   const watched = readStore().find((w) => w.sac === sac);
@@ -123,4 +138,39 @@ export function notifyIfUnder(
   } catch {
     // Notification constructor can throw if the browser rate-limits it.
   }
+}
+
+/** Preset alert thresholds offered in the configurator, in bps. */
+export const THRESHOLD_PRESETS_BPS = [9_000, 9_500, 10_000, 10_500] as const;
+
+/**
+ * Parse a percent string ("97.5") into integer bps without floats.
+ * Range 0–1000% (0–100_000 bps), at most two decimals (= 1 bp resolution).
+ */
+export function parseThresholdPct(value: string): number {
+  const clean = value.trim().replace(/%$/, "").trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) {
+    throw new Error("Enter a percentage with at most two decimals, e.g. 97.5.");
+  }
+  const [whole = "0", frac = ""] = clean.split(".");
+  const bps = Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+  if (bps > 100_000) throw new Error("Threshold cannot exceed 1000%.");
+  return bps;
+}
+
+export function thresholdPctLabel(bps: number): string {
+  return `${(bps / 100).toFixed(2).replace(/\.?0+$/, "")}%`;
+}
+
+/** Current threshold for a SAC, or null when not watched. */
+export function watchThreshold(sac: string): number | null {
+  return readStore().find((w) => w.sac === sac)?.thresholdBps ?? null;
+}
+
+/** Set (or create) the personal alert threshold for one asset. */
+export function setWatchThreshold(sac: string, code: string, thresholdBps: number): void {
+  if (!Number.isInteger(thresholdBps) || thresholdBps < 0 || thresholdBps > 100_000) {
+    throw new RangeError("thresholdBps must be an integer between 0 and 100000");
+  }
+  addWatch({ sac, code, thresholdBps });
 }

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ago, bpsToPercent, tierLabel, tierFromName } from "@plimsoll/sdk";
 import type { IndexerReport } from "@plimsoll/sdk";
-import { Skeleton, nowSecs } from "@/components/ui";
+import { CopyButton, Skeleton, nowSecs } from "@/components/ui";
 import {
   buildCsv,
   downloadCsv,
@@ -193,7 +193,8 @@ function HistoryDetail() {
                       })()}
                     </td>
                     <td className="mono" style={{ fontSize: "0.82rem" }}>
-                      {row.reporter.slice(0, 8)}…{row.reporter.slice(-4)}
+                      {row.reporter.slice(0, 8)}…{row.reporter.slice(-4)}{" "}
+                      <CopyButton value={row.reporter} label="reporter address" variant="icon" />
                     </td>
                     <td>
                       {row.docUri.startsWith("https://") || row.docUri.startsWith("http://") ? (

@@ -6,7 +6,9 @@ import { IndexerError } from "@plimsoll/sdk";
 import type { IndexerWebhook } from "@plimsoll/sdk";
 import { indexer, loadAssets, type AssetView } from "@/lib/data";
 import { RefreshControls } from "@/components/RefreshControls";
+import { CsvExportButton } from "@/components/CsvExportButton";
 import { useRefreshIntervalSetting } from "@/lib/refresh-interval";
+import { buttonLabel, noticeFor, runWebhookTest, type WebhookTestState } from "@/lib/webhook-test";
 
 const INDEXER_WEBHOOK_DOCS =
   "https://plimsoll-protocol.gitbook.io/plimsoll-protocol-docs/indexer/webhooks";
@@ -22,41 +24,6 @@ type SubmitState =
   | { kind: "busy" }
   | { kind: "ok"; webhook: IndexerWebhook }
   | { kind: "err"; message: string };
-
-type WebhookTestState = { kind: "busy" } | { kind: "ok" } | { kind: "err"; message: string };
-
-function noticeFor(
-  state: WebhookTestState | undefined,
-): { text: string; tone: "ok" | "err" } | null {
-  if (!state || state.kind === "busy") return null;
-  if (state.kind === "ok") return { text: "Test payload sent successfully.", tone: "ok" };
-  return { text: state.message, tone: "err" };
-}
-
-function buttonLabel(state: WebhookTestState | undefined): string {
-  if (state?.kind === "busy") return "Sending…";
-  if (state?.kind === "ok") return "Sent ✓";
-  if (state?.kind === "err") return "Retry test";
-  return "Send test";
-}
-
-async function runWebhookTest(
-  client: NonNullable<typeof indexer>,
-  id: string,
-): Promise<WebhookTestState> {
-  try {
-    await client.testWebhook(id);
-    return { kind: "ok" };
-  } catch (err) {
-    const message =
-      err instanceof IndexerError
-        ? err.message
-        : err instanceof Error
-          ? err.message
-          : "Test failed.";
-    return { kind: "err", message };
-  }
-}
 
 function validateWebhookUrl(url: string): string | null {
   if (!url.trim()) return "Webhook URL is required.";
@@ -77,6 +44,15 @@ function validateThreshold(pct: string): string | null {
   const n = Number(pct);
   if (n < 0 || n > 1000) return "Threshold must be between 0% and 1000%.";
   return null;
+}
+
+function webhookCsvRows(webhooks: IndexerWebhook[]) {
+  return webhooks.map((w) => ({
+    url: w.url,
+    threshold: `${(w.threshold_bps / 100).toFixed(2)}%`,
+    asset: w.sac ? `${w.sac.slice(0, 8)}…` : "All",
+    registered: new Date(w.created_at).toISOString().slice(0, 10),
+  }));
 }
 
 /** The outcome of a webhook test, announced to screen readers when it appears. */
@@ -101,6 +77,7 @@ export default function SettingsPage() {
   const [thresholdError, setThresholdError] = useState<string | null>(null);
   const [submitState, setSubmitState] = useState<SubmitState>({ kind: "idle" });
   const [webhooks, setWebhooks] = useState<IndexerWebhook[] | null>(null);
+  // Where each webhook's "Send test payload" stands, keyed by webhook id.
   const [tests, setTests] = useState<Record<string, WebhookTestState>>({});
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
 
@@ -274,7 +251,16 @@ export default function SettingsPage() {
 
       {webhooks && webhooks.length > 0 ? (
         <>
-          <h2>Registered webhooks</h2>
+          <div className="spread">
+            <div>
+              <h2 style={{ margin: 0 }}>Registered webhooks</h2>
+            </div>
+            <CsvExportButton
+              rows={webhookCsvRows(webhooks)}
+              filename="plimsoll-webhooks"
+              label="Export CSV"
+            />
+          </div>
           <div className="table-wrap">
             <table>
               <thead>

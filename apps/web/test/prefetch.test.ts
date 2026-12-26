@@ -37,8 +37,7 @@ function makeHead() {
         appended.push(el);
       },
     } as unknown as Document["head"],
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    createElement(_tag: string) {
+    createElement() {
       return {} as HTMLLinkElement;
     },
     querySelector(sel: string) {

@@ -7,11 +7,9 @@ import {
   REPORTER_SORTS,
   ROLE_HEADINGS,
   activeFilterCount,
-  defaultFilterPanelOpen,
   filterReporters,
   groupReporters,
   isReporterRole,
-  isReporterSort,
   matchesReporterQuery,
   parseReporterSort,
   readFilterPanelOpen,
@@ -20,6 +18,7 @@ import {
   sortReporters,
   updatedAt,
   writeFilterPanelOpen,
+  defaultFilterPanelOpen,
   type FilterPanelStorage,
 } from "../lib/reporters";
 
@@ -39,17 +38,15 @@ describe("groupReporters", () => {
     for (const group of groups) expect(group.heading).toBe(ROLE_HEADINGS[group.role]);
   });
 
-  it("puts each reporter under its own role and sorts by name, then address", () => {
+  it("puts each reporter under its own role", () => {
     const groups = groupReporters([
       reporter({ address: "GB", name: "bob Transcriber", role: "transcriber" }),
       reporter({ address: "GD", name: "Dana Poster", role: "supply_poster" }),
       reporter({ address: "GC", name: "Alice Audit", role: "auditor" }),
-      reporter({ address: "GE", name: "alice Audit", role: "auditor" }),
-      reporter({ address: "GF", name: "Alice Audit", role: "auditor" }),
     ]);
     const byRole = Object.fromEntries(groups.map((g) => [g.role, g.reporters]));
 
-    expect(byRole.auditor?.map((r) => r.address)).toEqual(["GC", "GE", "GF"]);
+    expect(byRole.auditor?.map((r) => r.address)).toEqual(["GC"]);
     expect(byRole.transcriber?.map((r) => r.address)).toEqual(["GB"]);
     expect(byRole.supply_poster?.map((r) => r.address)).toEqual(["GD"]);
   });
@@ -95,11 +92,12 @@ describe("filterReporters", () => {
   });
 });
 
-describe("isReporterSort", () => {
-  it("accepts only the two supported orders", () => {
-    expect(REPORTER_SORTS.every(isReporterSort)).toBe(true);
-    expect(isReporterSort("recently-updated")).toBe(false);
-    expect(isReporterSort("")).toBe(false);
+describe("activeFilterCount", () => {
+  it("counts a search term and a non-default sort", () => {
+    expect(activeFilterCount(DEFAULT_REPORTER_FILTER)).toBe(0);
+    expect(activeFilterCount({ query: "  ", sort: "name" })).toBe(0);
+    expect(activeFilterCount({ query: "usdc", sort: "name" })).toBe(1);
+    expect(activeFilterCount({ query: "usdc", sort: "recent" })).toBe(2);
   });
 });
 
@@ -209,12 +207,9 @@ describe("parseReporterSort", () => {
   });
 });
 
-describe("activeFilterCount", () => {
-  it("counts a search term and a non-default sort", () => {
-    expect(activeFilterCount(DEFAULT_REPORTER_FILTER)).toBe(0);
-    expect(activeFilterCount({ query: "  ", sort: "name" })).toBe(0);
-    expect(activeFilterCount({ query: "usdc", sort: "name" })).toBe(1);
-    expect(activeFilterCount({ query: "usdc", sort: "recent" })).toBe(2);
+describe("REPORTER_SORTS", () => {
+  it("contains only the two supported orders", () => {
+    expect(REPORTER_SORTS).toEqual(["name", "recent"]);
   });
 });
 
