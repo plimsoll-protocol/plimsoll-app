@@ -12,7 +12,8 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   const embedded = pathname === "/widget" || pathname === "/widget/";
 
   return (
-    <>
+    <ThemeProvider>
+      <OfflineBanner />
       {!embedded ? (
         <>
           <a href="#main-content" className="skip-link">

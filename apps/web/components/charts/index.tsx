@@ -1,12 +1,27 @@
 "use client";
 
-"use client";
-
 import { useRef, useEffect } from "react";
 
 export interface BarDataPoint {
   label: string;
   value: number;
+}
+
+/**
+ * Canvas `fillStyle` does not understand `var(--x)`, so colours that come from
+ * the theme or the chart palette are read from the document first.
+ */
+export function cssColor(value: string): string {
+  if (typeof document === "undefined" || !value.startsWith("var(")) return value;
+  const name = value.slice(4, -1).trim();
+  const resolved = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return resolved || value;
+}
+
+function chartColor(name: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const resolved = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return resolved || fallback;
 }
 
 export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?: number }) {
@@ -37,8 +52,7 @@ export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?
 
     const fontSize = 11;
     ctx.font = `${fontSize}px var(--sans)`;
-    ctx.fillStyle =
-      getComputedStyle(document.documentElement).getPropertyValue("--ink-3") || "#6f7b87";
+    ctx.fillStyle = chartColor("--chart-axis", "#44515f");
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
 
@@ -48,30 +62,21 @@ export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?
       const y = padding.top + chartHeight - barHeight;
 
       const gradient = ctx.createLinearGradient(0, y, 0, y + barHeight);
-      gradient.addColorStop(
-        0,
-        getComputedStyle(document.documentElement).getPropertyValue("--sea") || "#1d4e73",
-      );
-      gradient.addColorStop(
-        1,
-        getComputedStyle(document.documentElement).getPropertyValue("--sea-bg") || "#e5eef5",
-      );
+      gradient.addColorStop(0, chartColor("--chart-line", "#1d4e73"));
+      gradient.addColorStop(1, chartColor("--chart-surface", "#ffffff"));
       ctx.fillStyle = gradient;
       ctx.fillRect(x - barWidth / 2, y, barWidth, barHeight);
 
       if (d.value > 0) {
-        ctx.fillStyle =
-          getComputedStyle(document.documentElement).getPropertyValue("--ink") || "#0f1d2b";
+        ctx.fillStyle = chartColor("--chart-axis", "#44515f");
         ctx.fillText(d.value.toString(), x, y - 16);
       }
 
-      ctx.fillStyle =
-        getComputedStyle(document.documentElement).getPropertyValue("--ink-3") || "#6f7b87";
+      ctx.fillStyle = chartColor("--chart-axis", "#44515f");
       ctx.fillText(d.label, x, padding.top + chartHeight + 6);
     });
 
-    ctx.strokeStyle =
-      getComputedStyle(document.documentElement).getPropertyValue("--line") || "#e2ddd3";
+    ctx.strokeStyle = chartColor("--chart-grid", "#8c877d");
     ctx.beginPath();
     ctx.moveTo(padding.left, padding.top);
     ctx.lineTo(padding.left, padding.top + chartHeight);
@@ -127,7 +132,7 @@ export function ChartPie({
       ctx.moveTo(centerX, centerY);
       ctx.arc(centerX, centerY, radius, startAngle, endAngle);
       ctx.closePath();
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = cssColor(d.color);
       ctx.fill();
 
       const midAngle = startAngle + sliceAngle / 2;
@@ -148,10 +153,9 @@ export function ChartPie({
 
     data.forEach((d, i) => {
       const x = legendX + i * 120;
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = cssColor(d.color);
       ctx.fillRect(x, legendY - 6, 12, 12);
-      ctx.fillStyle =
-        getComputedStyle(document.documentElement).getPropertyValue("--ink-2") || "#44515f";
+      ctx.fillStyle = chartColor("--chart-axis", "#44515f");
       ctx.fillText(`${d.label} (${d.value})`, x + 18, legendY);
     });
   }, [data, height]);

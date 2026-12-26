@@ -1,7 +1,7 @@
 import { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { ShortcutDialog } from "../components/ShortcutDialog";
+import { ShortcutDialog, shortcutHelp } from "../components/ShortcutDialog";
 
 describe("ShortcutDialog", () => {
   it("renders a labelled modal with all shortcuts and a keyboard-operable close button", () => {
@@ -18,9 +18,23 @@ describe("ShortcutDialog", () => {
     expect(html).toContain('aria-describedby="shortcut-dialog-description"');
     expect(html).toContain('type="button"');
     expect(html).toContain("Keyboard shortcuts");
-    expect(html).toContain("Focus asset search");
-    expect(html).toContain("Toggle dark mode");
-    expect(html).toContain("Refresh data");
-    expect(html).toContain("Close the cheatsheet");
+    expect(html).toContain("Ctrl K");
+    expect(html).toContain("Open search");
+    expect(html).toContain("Focus the asset search field");
+    expect(html).toContain("Switch between light and dark mode");
+    expect(html).toContain("Refresh the page data");
+    expect(html).toContain("Close this help or the search overlay");
+  });
+
+  it("lists every shortcut the app handles", () => {
+    const shortcuts = shortcutHelp("Ctrl K");
+    expect(shortcuts.map((shortcut) => shortcut.keys.join(" + "))).toEqual([
+      "Ctrl K",
+      "/",
+      "d",
+      "r",
+      "?",
+      "Esc",
+    ]);
   });
 });

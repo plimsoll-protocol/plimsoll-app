@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useSyncExternalStore } from "react";
 import {
   type ResolvedTheme,
   type Theme,
@@ -93,12 +93,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     applyTheme(resolvedTheme);
   }, [resolvedTheme]);
 
-  const setTheme = (nextTheme: Theme) => {
+  const setTheme = useCallback((nextTheme: Theme) => {
     setStoredTheme(nextTheme);
     const nextResolved = resolveTheme(nextTheme);
     applyTheme(nextResolved);
     notify();
-  };
+  }, []);
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>

@@ -185,6 +185,45 @@
   --chart-ref: #5fd39a;
 }
 
+/* Color-blind friendly charts, chosen in Settings. The Okabe–Ito palette keeps
+   every line, point and series at >= 3:1 against --chart-surface, and axis
+   text at >= 4.5:1, in both themes. */
+:root[data-chart-palette="colorblind"] {
+  --chart-line: #0072b2;
+  --chart-point: #0072b2;
+  --chart-ref: #00806a;
+  --series-1: #0072b2;
+  --series-2: #d55e00;
+  --series-3: #00806a;
+  --series-4: #a0568c;
+  --series-5: #7a5a00;
+}
+
+:root[data-chart-palette="colorblind"][data-theme="dark"],
+:root[data-chart-palette="colorblind"].dark {
+  --chart-line: #56b4e9;
+  --chart-point: #56b4e9;
+  --chart-ref: #4fd1a1;
+  --series-1: #56b4e9;
+  --series-2: #f0846e;
+  --series-3: #4fd1a1;
+  --series-4: #dfa6d6;
+  --series-5: #e8c268;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-chart-palette="colorblind"]:not([data-theme="light"]) {
+    --chart-line: #56b4e9;
+    --chart-point: #56b4e9;
+    --chart-ref: #4fd1a1;
+    --series-1: #56b4e9;
+    --series-2: #f0846e;
+    --series-3: #4fd1a1;
+    --series-4: #dfa6d6;
+    --series-5: #e8c268;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

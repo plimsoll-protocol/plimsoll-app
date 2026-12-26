@@ -1,6 +1,35 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
+
+// The platform cannot be known during the static export, so the server and the
+// first client render both show the non-Apple label.
+const noSubscribe = () => () => undefined;
+const isApplePlatform = () => /mac|iphone|ipad/i.test(navigator.userAgent);
+
+/** One row of the help overlay: the keys to press and what they do. */
+export interface ShortcutHelp {
+  keys: readonly string[];
+  description: string;
+}
+
+/**
+ * Every shortcut the app handles. Keep this list in step with
+ * lib/keyboard-shortcuts.ts and the CMD/CTRL+K handler in SearchPalette.
+ */
+export function shortcutHelp(searchShortcut: string): ShortcutHelp[] {
+  return [
+    {
+      keys: [searchShortcut],
+      description: "Open search. Works inside a text field too.",
+    },
+    { keys: ["/"], description: "Focus the asset search field" },
+    { keys: ["d"], description: "Switch between light and dark mode" },
+    { keys: ["r"], description: "Refresh the page data" },
+    { keys: ["?"], description: "Show this keyboard shortcut help" },
+    { keys: ["Esc"], description: "Close this help or the search overlay" },
+  ];
+}
 
 export function ShortcutDialog({
   dialogRef,
@@ -11,6 +40,9 @@ export function ShortcutDialog({
   onRequestClose: () => void;
   onClosed: () => void;
 }) {
+  const apple = useSyncExternalStore(noSubscribe, isApplePlatform, () => false);
+  const shortcuts = shortcutHelp(apple ? "⌘K" : "Ctrl K");
+
   return (
     <dialog
       ref={dialogRef}
@@ -28,7 +60,8 @@ export function ShortcutDialog({
         <div>
           <h2 id="shortcut-dialog-title">Keyboard shortcuts</h2>
           <p id="shortcut-dialog-description" className="sub">
-            Use these shortcuts anywhere on the page, outside text-entry fields.
+            These shortcuts work anywhere on the page, except while you are typing in a text
+            field. The search shortcut works everywhere.
           </p>
         </div>
         <button type="button" className="secondary" autoFocus onClick={onRequestClose}>
@@ -36,36 +69,16 @@ export function ShortcutDialog({
         </button>
       </div>
       <dl className="shortcut-list">
-        <div>
-          <dt>
-            <kbd>/</kbd>
-          </dt>
-          <dd>Focus asset search</dd>
-        </div>
-        <div>
-          <dt>
-            <kbd>d</kbd>
-          </dt>
-          <dd>Toggle dark mode</dd>
-        </div>
-        <div>
-          <dt>
-            <kbd>r</kbd>
-          </dt>
-          <dd>Refresh data</dd>
-        </div>
-        <div>
-          <dt>
-            <kbd>?</kbd>
-          </dt>
-          <dd>Show this cheatsheet</dd>
-        </div>
-        <div>
-          <dt>
-            <kbd>Esc</kbd>
-          </dt>
-          <dd>Close the cheatsheet</dd>
-        </div>
+        {shortcuts.map((shortcut) => (
+          <div key={shortcut.description}>
+            <dt>
+              {shortcut.keys.map((key) => (
+                <kbd key={key}>{key}</kbd>
+              ))}
+            </dt>
+            <dd>{shortcut.description}</dd>
+          </div>
+        ))}
       </dl>
     </dialog>
   );

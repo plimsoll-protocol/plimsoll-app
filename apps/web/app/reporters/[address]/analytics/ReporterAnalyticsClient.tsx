@@ -75,10 +75,23 @@ export default function ReporterAnalyticsClient({ address }: { address: string }
   const daysSorted = Object.entries(reportsPerDay).sort(([a], [b]) => a.localeCompare(b));
   const barData = daysSorted.map(([date, count]) => ({ label: date, value: count }));
 
+  // Series variables follow the chart palette chosen in Settings.
   const pieData = [
-    { tier: Tier.AuditorSigned, count: tierCounts[Tier.AuditorSigned] || 0, color: "var(--ok)" },
-    { tier: Tier.IssuerSigned, count: tierCounts[Tier.IssuerSigned] || 0, color: "var(--sea)" },
-    { tier: Tier.Transcribed, count: tierCounts[Tier.Transcribed] || 0, color: "var(--mark)" },
+    {
+      tier: Tier.AuditorSigned,
+      count: tierCounts[Tier.AuditorSigned] || 0,
+      color: "var(--series-1)",
+    },
+    {
+      tier: Tier.IssuerSigned,
+      count: tierCounts[Tier.IssuerSigned] || 0,
+      color: "var(--series-2)",
+    },
+    {
+      tier: Tier.Transcribed,
+      count: tierCounts[Tier.Transcribed] || 0,
+      color: "var(--series-3)",
+    },
   ].filter((d) => d.count > 0);
 
   return (
