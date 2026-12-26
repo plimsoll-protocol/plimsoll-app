@@ -40,6 +40,10 @@ function ReporterDetail() {
           <>
             {" · "}
             <Link href={`/reporters/${encodeURIComponent(address)}/analytics/`}>Analytics</Link>
+            {" · "}
+            <Link href={`/reporter/audit/?address=${encodeURIComponent(address)}`}>
+              Audit report
+            </Link>
           </>
         ) : null}
       </p>
