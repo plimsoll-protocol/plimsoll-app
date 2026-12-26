@@ -734,6 +734,27 @@ export class PlimsollContracts extends ContractClient {
     return this.prepare(a.reporter, this.postReserveOperation(a), opts);
   }
 
+  /**
+   * Prepare one signed transaction per entry. All entries must share the same
+   * reporter address. Returns the prepared (unsigned) XDR for each in order.
+   * Soroban allows exactly one InvokeHostFunctionOp per transaction, so each
+   * report becomes its own transaction ready for sequential signing and
+   * submission.
+   *
+   * @throws {Error} When `entries` is empty or reporters differ across entries.
+   */
+  async prepareBatchPostReserve(
+    entries: ReservePostArgs[],
+    opts?: PrepareOptions,
+  ): Promise<string[]> {
+    if (entries.length === 0) throw new Error("entries must not be empty");
+    const reporter = entries[0]!.reporter;
+    if (entries.some((e) => e.reporter !== reporter)) {
+      throw new Error("all entries must share the same reporter address");
+    }
+    return Promise.all(entries.map((e) => this.preparePostReserve(e, opts)));
+  }
+
   /** The `set_reporter` operation. Validates the name like {@link prepareSetReporter}. */
   setReporterOperation(reporter: string, role: Role, name: string): xdr.Operation {
     assertReporterName(name);
@@ -788,6 +809,20 @@ export class PlimsollContracts extends ContractClient {
     return this.prepare(
       admin,
       this.registry.call("reduce_stake", addr(reporter), i128(amountStroops)),
+      opts,
+    );
+  }
+
+  /** Prepare a dispute_report transaction on the coverage ledger by tier. */
+  async prepareDisputeReportByTier(
+    disputer: string,
+    sac: string,
+    tier: Tier,
+    opts?: PrepareOptions,
+  ): Promise<string> {
+    return this.prepare(
+      disputer,
+      this.ledger.call("dispute_report", addr(disputer), addr(sac), u32(tier)),
       opts,
     );
   }

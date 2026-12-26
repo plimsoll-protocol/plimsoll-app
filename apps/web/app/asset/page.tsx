@@ -8,6 +8,7 @@ import {
   Tier,
   ago,
   checkStellarToml,
+  DEFAULT_MAX_AGE_SECONDS,
   fetchHomeDomain,
   bpsToPercent,
   formatUnits,
@@ -470,6 +471,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
           value={c ? new Date(c.reportAsOf * 1000).toISOString().slice(0, 10) : "—"}
           sub={c ? ago(now - c.reportAsOf) : undefined}
         />
+        <CadenceIndicator reportAsOf={c?.reportAsOf ?? null} now={now} />
         <Stat
           label="Asset contract"
           value={
@@ -593,6 +595,8 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
         </table>
       </div>
 
+      <DiversityGauge reports={asset.reports} names={names} />
+
       <TierLegend />
 
       {disputeNotice ? (
@@ -641,6 +645,83 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
         <EmbedBadge sac={asset.sac} />
       </div>
     </>
+  );
+}
+
+/** #256 — when the next reserve report is due, against the freshness window. */
+function CadenceIndicator({ reportAsOf, now }: { reportAsOf: number | null; now: number }) {
+  if (reportAsOf === null) {
+    return <Stat label="Next report due" value="—" sub="no report posted yet" />;
+  }
+  const dueAt = reportAsOf + DEFAULT_MAX_AGE_SECONDS;
+  const secsUntil = dueAt - now;
+  const absDays = Math.abs(secsUntil) / 86_400;
+  if (secsUntil >= 0) {
+    const label = absDays < 1 ? `in ${Math.ceil(absDays * 24)} h` : `in ${absDays.toFixed(1)} d`;
+    return <Stat label="Next report due" value={label} sub="based on 7-day freshness window" />;
+  }
+  return (
+    <Stat
+      label="Next report due"
+      value={<span style={{ color: "var(--color-under)" }}>Overdue</span>}
+      sub={`${absDays.toFixed(1)} d past the 7-day window`}
+    />
+  );
+}
+
+/** #255 — shows reporter concentration across the active reserve report tiers. */
+function DiversityGauge({
+  reports,
+  names,
+}: {
+  reports: AssetView["reports"];
+  names: ReadonlyMap<string, string>;
+}) {
+  const active = (Object.values(reports) as Array<ReportView | undefined>).filter(
+    (r): r is ReportView => r !== undefined,
+  );
+  if (active.length === 0) return null;
+
+  const distinct = new Set(active.map((r) => r.reporter));
+  const tierCount = active.length;
+  const reporterCount = distinct.size;
+  const pct = Math.round((reporterCount / 3) * 100);
+
+  return (
+    <section className="card mt" aria-labelledby="diversity-h">
+      <h2 id="diversity-h" style={{ fontSize: "1rem", marginBottom: "0.5rem" }}>
+        Reporter diversity
+      </h2>
+      <p className="sub" style={{ marginBottom: "0.75rem" }}>
+        {reporterCount === 1
+          ? "One reporter covers all tiers — concentrated."
+          : `${reporterCount} distinct reporters across ${tierCount} tier${tierCount === 1 ? "" : "s"}.`}
+      </p>
+      <div
+        className="gauge"
+        role="meter"
+        aria-label="Reporter diversity (distinct reporters out of 3 possible)"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        style={{ marginBottom: "0.5rem" }}
+      >
+        <div
+          className={`gauge-fill ${reporterCount >= 3 ? "covered" : reporterCount === 2 ? "under" : "stale"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: "0.875rem" }}>
+        {[...distinct].map((address) => (
+          <li key={address} style={{ marginBottom: "0.25rem" }}>
+            <span className="mono">{shortAddress(address, 6)}</span>
+            {names.get(address) ? (
+              <span style={{ marginLeft: "0.4em", opacity: 0.7 }}>{names.get(address)}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

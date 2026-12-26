@@ -7,6 +7,7 @@ import {
   IndexerClient,
   IndexerError,
   NOTHING_OWED_BPS,
+  PROTOCOL_VERSION,
   PlimsollContracts,
   TESTNET,
   Tier,
@@ -117,6 +118,10 @@ describe("contract helpers", () => {
     expect(sacAddress(code, issuer, TESTNET.networkPassphrase)).toBe(sac);
   });
 
+  it("exports a semver PROTOCOL_VERSION", () => {
+    expect(PROTOCOL_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it("rejects malformed hashes", () => {
     expect(() => bytes32("abcd")).toThrow();
     const native = scValToNative(bytes32("ab".repeat(32))) as Uint8Array;
@@ -155,6 +160,30 @@ describe("contract helpers", () => {
       supplyTimestamp: 6,
       reportAsOf: 7,
     });
+  });
+});
+
+describe("prepareBatchPostReserve", () => {
+  it("rejects an empty batch", async () => {
+    const c = new PlimsollContracts(TESTNET);
+    await expect(c.prepareBatchPostReserve([])).rejects.toThrow("entries must not be empty");
+  });
+
+  it("rejects a batch with mismatched reporters", async () => {
+    const c = new PlimsollContracts(TESTNET);
+    const base = {
+      sac: TESTNET.assets.PUSD!.sac,
+      amount: 1_000_000_0n,
+      asOf: 1_791_158_400,
+      docHash: "ab".repeat(32),
+      docUri: "https://example.com/reserves.pdf",
+    };
+    await expect(
+      c.prepareBatchPostReserve([
+        { ...base, reporter: "GBIE3ANCRVCBWETUZXWYKRMP27LQVJHX757XXAQUT3LYHVTNFPPPXEY4" },
+        { ...base, reporter: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" },
+      ]),
+    ).rejects.toThrow("same reporter");
   });
 });
 

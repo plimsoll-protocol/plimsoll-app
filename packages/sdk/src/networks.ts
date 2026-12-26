@@ -1,5 +1,8 @@
 import type { NetworkConfig } from "./types";
 
+/** Semantic version of the deployed Plimsoll contracts (matches plimsoll-contracts package.json). */
+export const PROTOCOL_VERSION = "0.1.0";
+
 /** The v0.1 testnet deployment (plimsoll-contracts/deployments/testnet.json). */
 export const TESTNET: NetworkConfig & {
   assets: Record<string, { code: string; issuer: string; sac: string }>;

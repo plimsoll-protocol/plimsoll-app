@@ -13,7 +13,7 @@ export * from "./vault";
 export * from "./indexer";
 export * from "./verify";
 export * from "./doc-uri";
-export { TESTNET } from "./networks";
+export { TESTNET, PROTOCOL_VERSION } from "./networks";
 export * from "./horizon";
 export * from "./health";
 export * from "./watch";
