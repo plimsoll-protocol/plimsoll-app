@@ -71,6 +71,9 @@ describe("chart tooltip helpers", () => {
 describe("chart tooltips", () => {
   it("renders a positioned tooltip", () => {
     const html = renderToStaticMarkup(
+      // ChartTooltip requires children, and createElement in a .ts test can
+      // only satisfy that through the props object.
+      // eslint-disable-next-line react/no-children-prop
       createElement(ChartTooltip, { id: "tip", x: 40, y: 50, children: "exact value" }),
     );
     expect(html).toContain('role="tooltip"');

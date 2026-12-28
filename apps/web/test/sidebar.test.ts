@@ -101,6 +101,6 @@ describe("Sidebar", () => {
     expect(css).toContain('.sidebar[data-collapsed="true"]');
     expect(css).toContain('.sidebar-link[aria-current="page"]');
     expect(css).toContain(".sidebar-toggle:focus-visible");
-    expect(css).toMatch(/\.sidebar \{\n  display: none;/);
+    expect(css).toMatch(/\.sidebar \{\n {2}display: none;/);
   });
 });

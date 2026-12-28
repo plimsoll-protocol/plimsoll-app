@@ -10,7 +10,6 @@ import { loadIndexerStatus, type IndexerStatus } from "@/lib/data";
 import { handleGlobalShortcut } from "@/lib/keyboard-shortcuts";
 import { DOCS_URL, NAV_ITEMS, isCurrentPath } from "@/lib/nav";
 import { RPC_POLL_MS, loadRpcStatus, rpcStatusLabel, type RpcStatus } from "@/lib/rpc-status";
-import { toggleTheme } from "@/lib/theme";
 import { useHeaderSummary } from "./HeaderSummary";
 import { SearchPalette } from "./SearchPalette";
 import { ShortcutDialog } from "./ShortcutDialog";

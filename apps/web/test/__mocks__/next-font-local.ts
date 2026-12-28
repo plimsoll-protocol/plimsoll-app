@@ -1,5 +1,5 @@
 /** Vitest stub for next/font/local, which needs the Next build pipeline. */
-export default function localFont(_options: unknown) {
+export default function localFont() {
   return {
     variable: "font-inter",
     className: "font-inter",
