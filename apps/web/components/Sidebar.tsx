@@ -70,6 +70,49 @@ function NavIcon({ name }: { name: NavIconName | "docs" }) {
         <circle cx="9" cy="14" r="2" />
       </>
     ),
+    register: (
+      <>
+        <circle cx="8" cy="7" r="3" />
+        <path d="M2.5 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5" />
+        <path d="M14 5.5v5M11.5 8h5" />
+      </>
+    ),
+    analytics: (
+      <>
+        <path d="M3 16.5V8M8 16.5V4M13 16.5v-6M17.5 16.5v-9" />
+      </>
+    ),
+    group: (
+      <>
+        <rect x="2.5" y="2.5" width="6" height="6" rx="1" />
+        <rect x="11.5" y="2.5" width="6" height="6" rx="1" />
+        <rect x="7" y="11.5" width="6" height="6" rx="1" />
+        <path d="M5.5 8.5v1.5h9V8.5M10 10v1.5" />
+      </>
+    ),
+    governance: (
+      <>
+        <path d="M10 2.5v15M4 7h12" />
+        <path d="M2.5 12l2.5-5 2.5 5a2.5 2.5 0 0 1-5 0z" />
+        <path d="M12.5 12l2.5-5 2.5 5a2.5 2.5 0 0 1-5 0z" />
+      </>
+    ),
+    timeline: (
+      <>
+        <path d="M3 10h14" />
+        <circle cx="5.5" cy="10" r="1.6" />
+        <circle cx="10" cy="10" r="1.6" />
+        <circle cx="14.5" cy="10" r="1.6" />
+        <path d="M5.5 6.5v1.9M10 11.6v1.9M14.5 6.5v1.9" />
+      </>
+    ),
+    stake: (
+      <>
+        <ellipse cx="10" cy="5" rx="6" ry="2.5" />
+        <path d="M4 5v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5" />
+        <path d="M4 10v4c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-4" />
+      </>
+    ),
     docs: (
       <>
         <path d="M4 3.5h9l3 3v10H4z" />

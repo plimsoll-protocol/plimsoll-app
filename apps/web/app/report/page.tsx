@@ -6,22 +6,7 @@ import {
   LedgerError,
   describeError,
   parseContractErrorCode,
-  formatUnits,
-  shortAddress,
-  tierLabel,
-  type Tier,
 } from "@plimsoll/sdk";
-import { CopyButton } from "@/components/ui";
-import { explorer } from "@/lib/config";
-import { loadAssets, type AssetView } from "@/lib/data";
-import { checkAmount } from "@/lib/report-preview";
-import { WalletError, connectWallet, signXdr } from "@/lib/wallet";
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "busy"; msg: string }
-  | { kind: "ok"; hash: string; tier: Tier; sac: string }
-  | { kind: "err"; msg: string };
 
 // The signing path pulls in @stellar/stellar-sdk and the wallet kit. Load it
 // only once the form mounts, so the page shell is in the first bundle and

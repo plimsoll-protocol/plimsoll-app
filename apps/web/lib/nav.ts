@@ -1,5 +1,18 @@
 export type NavIconName =
-  "assets" | "reporters" | "mainnet" | "report" | "list" | "integrate" | "about" | "settings";
+  | "assets"
+  | "reporters"
+  | "register"
+  | "mainnet"
+  | "analytics"
+  | "group"
+  | "governance"
+  | "timeline"
+  | "report"
+  | "list"
+  | "stake"
+  | "integrate"
+  | "about"
+  | "settings";
 
 export interface NavItem {
   href: string;
@@ -10,9 +23,15 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Assets", icon: "assets" },
   { href: "/reporters/", label: "Reporters", icon: "reporters" },
+  { href: "/reporters/register/", label: "Register reporter", icon: "register" },
   { href: "/mainnet/", label: "Mainnet watch", icon: "mainnet" },
+  { href: "/analytics/", label: "Analytics", icon: "analytics" },
+  { href: "/group/", label: "Groups", icon: "group" },
+  { href: "/governance/", label: "Governance", icon: "governance" },
+  { href: "/timeline/", label: "Timeline", icon: "timeline" },
   { href: "/report/", label: "Post a report", icon: "report" },
   { href: "/list/", label: "List an asset", icon: "list" },
+  { href: "/stake/", label: "Reporter stake", icon: "stake" },
   { href: "/integrate/", label: "Integrate", icon: "integrate" },
   { href: "/about/", label: "How it works", icon: "about" },
   { href: "/settings/", label: "Alert settings", icon: "settings" },
