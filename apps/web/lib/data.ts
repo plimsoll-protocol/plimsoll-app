@@ -20,6 +20,7 @@ export interface IndexerStatus {
   health?: IndexerHealth;
   lastEventAgeSeconds?: number;
 }
+import { withCircuitBreaker } from "./indexer-breaker";
 import { logger } from "./logger";
 import {
   REPORTS_PAGE_LIMIT,
@@ -102,10 +103,12 @@ export function getContracts(): Promise<Contracts> {
 const INDEXER_TIMEOUT_MS = 8_000;
 const fetchWithTimeout: typeof fetch = (input, init) =>
   fetch(input, { ...init, signal: AbortSignal.timeout(INDEXER_TIMEOUT_MS) });
+// After one unanswered request, the rest of the page's indexer reads go
+// straight to the chain for a minute instead of each waiting out the timeout.
+const INDEXER_COOLDOWN_MS = 60_000;
+const indexerFetch = withCircuitBreaker(fetchWithTimeout, { cooldownMs: INDEXER_COOLDOWN_MS });
 
-const indexerClient = config.indexerUrl
-  ? new IndexerClient(config.indexerUrl, fetchWithTimeout)
-  : null;
+const indexerClient = config.indexerUrl ? new IndexerClient(config.indexerUrl, indexerFetch) : null;
 export const indexer = indexerClient ? trackSdkCalls(indexerClient, "indexer") : null;
 
 // The contract client is imported on first use, so the debug handle is
