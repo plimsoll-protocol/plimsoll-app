@@ -4,6 +4,10 @@
 contracts through RPC simulation, builds prepared transactions for writes, and
 wraps the indexer API. It never holds keys.
 
+For React applications, [`@plimsoll/react`](../../packages/react/README.md)
+provides `useCoverageStatus`, `useReports`, and `useReporter` hooks over the
+SDK's indexer and contract clients.
+
 ## Read coverage
 
 ```ts
@@ -63,6 +67,9 @@ environment variables.
 | `prepareSetReporter(admin, reporter, role, name)` | unsigned XDR; `name` must be 1–64 UTF-8 bytes |
 | `prepareRevoke(admin, reporter)` | unsigned XDR |
 | `estimateFee(operation)` | resource fee in stroops via simulation, or `0` on error |
+| `simulate(xdrOrOperation, opts?)` | `SimulationResult` dry-run without broadcasting (`ok`, `result`, `error`, `minResourceFee`, `auth`, `events`) |
+| `simulatePrepared(xdr)` | `SimulationResult` for a prepared unsigned XDR |
+| `simulateOperation(op, opts?)` | `SimulationResult` for a bare operation |
 | `submit(signedXdr)` | transaction hash, after it succeeds |
 
 A failed simulation throws `ContractCallError`. For contract errors its `code`
@@ -77,6 +84,30 @@ try {
   if (e instanceof ContractCallError && e.code === LedgerError.NotReporter) { /* ... */ }
 }
 ```
+
+### Retries and backoff
+
+Both clients retry an RPC call that failed for a transient reason: a network
+error, a timeout, a 429 rate limit or a 5xx answer. A contract error or another
+4xx answer is returned immediately. `submit` also retries `TRY_AGAIN_LATER`
+and never retries `ERROR`.
+
+The default is three retries with a 500 ms delay that doubles up to 30 seconds.
+Pass a `RetryPolicy` as the second argument to `PlimsollContracts`, or the
+third to `CoveredVaultClient`:
+
+```ts
+const plimsoll = new PlimsollContracts(TESTNET, {
+  retries: 5,
+  initialDelayMs: 250,
+  maxDelayMs: 8_000,
+  jitter: 0.2,
+  onRetry: ({ attempt, delayMs }) => console.warn(attempt, delayMs),
+});
+```
+
+`retry`, `computeBackoffDelay` and `isRetryableError` are exported for your own
+calls. `signal` cancels a pending call or the wait between attempts.
 
 ### `CoveredVaultClient`
 
@@ -130,6 +161,39 @@ const hash = await plimsoll.submit(signedTxXdr);
 const revokeXdr = await plimsoll.prepareRevoke(admin, reporter);
 ```
 
+### Contract event listener
+
+`subscribeContractEvents(handlers, options?)` polls Soroban RPC `getEvents` for
+the coverage ledger and reporter registry and dispatches typed events to the
+handler that matches their `type`:
+
+```ts
+import { subscribeContractEvents } from "@plimsoll/sdk";
+
+const sub = subscribeContractEvents({
+  reserve_posted: (event) => console.log(event.sac, event.tier, event.amount),
+  supply_posted: (event) => console.log(event.sac, event.amount),
+  reporter_set: (event) => console.log(event.reporter, event.role, event.name),
+});
+
+// later:
+sub.unsubscribe();
+```
+
+Supported event types are `asset_listed`, `supply_posted`, `reserve_posted`,
+`admin_transferred`, `reporter_set` and `reporter_revoked`. Each event carries
+`id`, `contractId`, `ledger`, `ledgerClosedAt` and `txHash`, plus its decoded
+fields. Amounts are `bigint` in smallest units; hashes are lowercase hex.
+
+The listener starts at the latest ledger unless you pass `startLedger` or a
+saved `cursor`. Save the cursor with `onCursor` and pass it back to resume
+without gaps. Poll errors go to `onError` and polling continues. Pass an
+`AbortSignal` as `signal` or call `unsubscribe()` to stop.
+
+`decodeContractEvent(event)` decodes one raw RPC event (returns `null` for
+unknown events), and `fetchContractEvents({ cursor?, startLedger?, limit? })`
+fetches one page of decoded events.
+
 ### `IndexerClient`
 
 | Method | Endpoint |
@@ -140,6 +204,7 @@ const revokeXdr = await plimsoll.prepareRevoke(admin, reporter);
 | `reportHistory(sac, limit?)` | `GET /v1/assets/{sac}/reports` |
 | `reporters()` | `GET /v1/reporters` |
 | `reporterReports(address, { limit?, before?, asset? })` | `GET /v1/reporters/{address}/reports`, paged with `nextBefore` |
+| `reporterReportsAll(address, query?, { maxPages? })` | every page of reporter history merged, with `complete` and `pages` |
 | `network()` | `GET /v1/network` |
 | `breakdown(hash)` | `GET /v1/breakdowns/{hash}` (raw bytes) |
 
@@ -150,11 +215,16 @@ const revokeXdr = await plimsoll.prepareRevoke(admin, reporter);
 | `formatUnits(10200000000000n)` | `"1,020,000"` |
 | `parseUnits("1.5")` | `15000000n` |
 | `bpsToPercent(9990)` | `"99.90%"` |
+| `computeCoverageBps(1020000n, 1000000n)` | `10200n`; `0n` when supply is 0 |
 | `coverageStatus(bps, ages, maxAgeSeconds?, minBps?)` | `"covered" \| "under" \| "stale" \| "unknown"` |
 | `DEFAULT_MAX_AGE_SECONDS` | freshness default, 7 days |
 | `DEFAULT_MIN_BPS` | ratio default, 10,000 (100%) |
 | `sacAddress(code, issuer, passphrase)` | the asset's SAC address |
 | `sha256Hex(bytes)` / `matchesHash(bytes, hex)` | document checks |
+| `RequestDeduplicator` | merges concurrent identical async queries |
+| `collectPages(fetchPage, { maxPages? })` | walks a cursor-paginated query with loop guards |
+| `collectReporterReports(fetchPage, { maxPages? })` | walks every page of a reporter's report history |
+| `OfflineCoverageCache` | IndexedDB-backed last-known coverage fallback (`IndexedDbStore`, `MemoryStore`) |
 
 `coverageStatus` defaults `maxAgeSeconds` to `DEFAULT_MAX_AGE_SECONDS` and
 `minBps` to `DEFAULT_MIN_BPS` (100%), so its default behaviour is unchanged. A

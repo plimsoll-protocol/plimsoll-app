@@ -15,11 +15,13 @@ export const PUBLIC_ROUTES = [
   "/integrate/",
   "/list/",
   "/mainnet/",
+  "/analytics/",
   "/report/",
   "/reporter/",
   "/reporters/",
   "/reporters/analytics/",
   "/settings/",
+  "/stake/",
   "/history/",
 ] as const;
 

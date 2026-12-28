@@ -1,6 +1,8 @@
 /** Typed client for the plimsoll-indexer HTTP API. */
 
+import { RequestDeduplicator } from "./dedupe";
 import { DEFAULT_MAX_AGE_SECONDS, type CoverageStatus } from "./format";
+import { collectPages } from "./pagination";
 import { streamReports, type ReportStream, type StreamReportsOptions } from "./report-stream";
 
 /** Re-exported coverage status for use with {@link IndexerClient.batchCoverageStatus}. */
@@ -70,6 +72,15 @@ export interface ReporterReportsPage {
   nextBefore: number | null;
 }
 
+/** Result of walking all pages of a reporter's report history. */
+export interface ReporterReportsResult {
+  reports: IndexerReporterReport[];
+  /** False when the walk stopped at `maxPages` or a cursor did not move older. */
+  complete: boolean;
+  /** Number of pages fetched. */
+  pages: number;
+}
+
 export interface IndexerCoverage {
   bps: number | null;
   ratio: string | null;
@@ -119,6 +130,18 @@ export interface IndexerReporter {
   role: "auditor" | "transcriber" | "supply_poster";
   name: string;
   updated_at: string;
+  /** True when the registry admin has banned or revoked this reporter. */
+  banned?: boolean;
+  /** RFC 3339 time the reporter was banned, when known. */
+  banned_at?: string;
+  /** RFC 3339 soft-delete time for a de-registered reporter, when known. */
+  deleted_at?: string;
+  /** True when the reporter has been revoked/de-registered. */
+  revoked?: boolean;
+  /** RFC 3339 time the reporter was revoked, when known. */
+  revoked_at?: string;
+  /** Lifecycle status, when the indexer provides one. */
+  status?: "active" | "banned" | "revoked" | string;
   /** XLM stake in stroops (optional; absent on older indexer versions). */
   stake?: string;
   /** Total reports submitted (optional). */
@@ -132,6 +155,19 @@ export interface IndexerReporter {
    * registry build without it, omits the field.
    */
   reputation?: number;
+  /**
+   * Reporter's country, as an ISO 3166-1 alpha-2 code (for example "US") or a
+   * country name. Optional: absent unless the reporter published a location.
+   */
+  country?: string;
+}
+
+/** Whether open disputes hold a reporter's stake. */
+export interface IndexerStakeLock {
+  locked: boolean;
+  unlock_ledger: number | null;
+  as_of_ledger?: number;
+  disputes?: unknown[];
 }
 
 export interface IndexerNetwork {
@@ -140,6 +176,72 @@ export interface IndexerNetwork {
   horizon_url: string;
   coverage_ledger_id: string;
   reporter_registry_id: string;
+}
+
+/**
+ * A named group of assets whose combined coverage is surfaced as a single
+ * card. Groups are defined by the indexer operator and may span multiple
+ * issuers (e.g. several USD stablecoin SACs grouped under "USD Stablecoins").
+ */
+export interface IndexerAssetGroup {
+  /** Stable identifier for the group, e.g. `"usd-stablecoins"`. */
+  id: string;
+  /** Human-readable name, e.g. `"USD Stablecoins"`. */
+  name: string;
+  /** SAC addresses of the assets in the group. */
+  sacs: string[];
+  /**
+   * Aggregate coverage BPS across all group members (worst-case across the
+   * group, to avoid false confidence), or null when no member has coverage.
+   */
+  aggregate_bps: number | null;
+  /** Tier of the worst-covered member, or null. */
+  aggregate_tier: IndexerReport["tier"] | null;
+  /** RFC 3339 time the group definition was last updated. */
+  updated_at: string;
+}
+
+/** Status of one on-chain governance proposal. */
+export type GovernanceProposalStatus = "open" | "passed" | "rejected" | "executed" | "expired";
+
+/** One on-chain governance vote cast by a reporter or stake holder. */
+export interface GovernanceVote {
+  voter: string;
+  choice: "yes" | "no" | "abstain";
+  weight: string;
+  tx_hash: string;
+  voted_at: string;
+}
+
+/**
+ * An on-chain governance proposal. Proposals gate changes to the coverage
+ * ledger configuration, the reporter registry threshold, or the protocol
+ * parameters.
+ */
+export interface GovernanceProposal {
+  /** Numeric sequence, unique per proposal. */
+  seq: number;
+  /** Short summary of what the proposal changes. */
+  title: string;
+  /** Longer description; may be empty. */
+  description: string;
+  /** Proposer's account address. */
+  proposer: string;
+  status: GovernanceProposalStatus;
+  /** Ledger at which voting opens. */
+  vote_start_ledger: number;
+  /** Ledger at which voting closes (or closed). */
+  vote_end_ledger: number;
+  /** Cumulative weight of yes votes. */
+  yes_weight: string;
+  /** Cumulative weight of no votes. */
+  no_weight: string;
+  /** Cumulative weight of abstain votes. */
+  abstain_weight: string;
+  /** All votes cast, newest first. */
+  votes: GovernanceVote[];
+  tx_hash: string;
+  proposed_at: string;
 }
 
 /** Outcome of the state reconciler's latest run over one asset. */
@@ -239,6 +341,7 @@ export class IndexerAbortError extends Error {
 
 export class IndexerClient {
   private readonly base: string;
+  private readonly inflight = new RequestDeduplicator();
 
   constructor(
     baseUrl: string,
@@ -360,6 +463,59 @@ export class IndexerClient {
     return { reports: body.reports, nextBefore: body.next_before ?? null };
   }
 
+  /** GET /v1/reporters/{address}/stake-lock; null for unknown reporter/older indexer. */
+  async reporterStakeLock(
+    address: string,
+    opts?: RequestOptions,
+  ): Promise<IndexerStakeLock | null> {
+    try {
+      return await this.get<IndexerStakeLock>(
+        `/v1/reporters/${encodeURIComponent(address)}/stake-lock`,
+        opts,
+      );
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /**
+   * Walk every page of a reporter's report history, newest first, merging all
+   * pages into one result. Stops when the last page is reached, at `maxPages`
+   * (default 100), or when the cursor fails to move older; `complete` says
+   * whether the oldest report was reached.
+   *
+   * Per-request options (signal, timeout) apply to each page request.
+   */
+  async reporterReportsAll(
+    address: string,
+    query: ReporterReportsQuery = {},
+    opts?: RequestOptions & { maxPages?: number },
+  ): Promise<ReporterReportsResult> {
+    const { maxPages, ...reqOpts } = opts ?? {};
+    const result = await collectPages<IndexerReporterReport>(
+      async (before) => {
+        const page = await this.reporterReports(
+          address,
+          before === undefined ? query : { ...query, before },
+          reqOpts,
+        );
+        return { items: page.reports, nextCursor: page.nextBefore };
+      },
+      maxPages === undefined ? {} : { maxPages },
+    );
+    return { reports: result.items, complete: result.complete, pages: result.pages };
+  }
+
+  /** Alias for {@link reporterReportsAll}. */
+  allReporterReports(
+    address: string,
+    query: ReporterReportsQuery = {},
+    opts?: RequestOptions & { maxPages?: number },
+  ): Promise<ReporterReportsResult> {
+    return this.reporterReportsAll(address, query, opts);
+  }
+
   network(opts?: RequestOptions): Promise<IndexerNetwork> {
     return this.get(`/v1/network`, opts);
   }
@@ -377,6 +533,60 @@ export class IndexerClient {
    * about the reconciler — rather than thrown, because an older indexer is not
    * a failure of the page asking.
    */
+  /**
+   * List all asset groups defined by the indexer operator.
+   * Returns an empty array when the indexer does not support groups yet.
+   */
+  async assetGroups(opts?: RequestOptions): Promise<IndexerAssetGroup[]> {
+    try {
+      const body = await this.get<{ groups: IndexerAssetGroup[] }>("/v1/groups", opts);
+      return body.groups;
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return [];
+      throw err;
+    }
+  }
+
+  /**
+   * Fetch one asset group by its stable id.
+   * Returns null when the group does not exist.
+   */
+  async assetGroup(id: string, opts?: RequestOptions): Promise<IndexerAssetGroup | null> {
+    try {
+      return await this.get<IndexerAssetGroup>(`/v1/groups/${encodeURIComponent(id)}`, opts);
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /**
+   * List on-chain governance proposals, most recent first.
+   * Returns an empty array when the indexer does not support governance yet.
+   */
+  async governanceProposals(opts?: RequestOptions): Promise<GovernanceProposal[]> {
+    try {
+      const body = await this.get<{ proposals: GovernanceProposal[] }>("/v1/governance", opts);
+      return body.proposals;
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return [];
+      throw err;
+    }
+  }
+
+  /**
+   * Fetch one governance proposal by its sequence number.
+   * Returns null when the proposal does not exist.
+   */
+  async governanceProposal(seq: number, opts?: RequestOptions): Promise<GovernanceProposal | null> {
+    try {
+      return await this.get<GovernanceProposal>(`/v1/governance/${seq}`, opts);
+    } catch (err) {
+      if (err instanceof IndexerError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
   async reconcileStatus(
     sac?: string,
     opts?: RequestOptions,
@@ -519,6 +729,14 @@ export class IndexerClient {
   }
 
   private get<T>(path: string, opts?: RequestOptions): Promise<T> {
+    // A caller-supplied signal owns its request; do not share it with others.
+    if (opts?.signal) return this.getUncached<T>(path, opts);
+    const timeoutMs = opts?.timeoutMs ?? this.defaultTimeoutMs ?? "";
+    const key = `${path}|${String(timeoutMs)}`;
+    return this.inflight.run(key, () => this.getUncached<T>(path, opts));
+  }
+
+  private getUncached<T>(path: string, opts?: RequestOptions): Promise<T> {
     return this.request(opts, async (init) => {
       const res = await this.fetchImpl(`${this.base}${path}`, {
         ...init,

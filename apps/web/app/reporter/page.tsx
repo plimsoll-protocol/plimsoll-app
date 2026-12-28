@@ -9,6 +9,8 @@ import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from "@/lib/data";
 import { isReporterRole } from "@/lib/reporters";
 import { paginate, reporterAnalyticsHref, reporterFromSearch } from "@/lib/reporter-profile";
+import { AnchorDisplay } from "@/components/AnchorDisplay";
+import { DecayChart, type DecayPoint } from "@/components/DecayChart";
 import { logger } from "@/lib/logger";
 
 export default function ReporterPage() {
@@ -35,6 +37,16 @@ function ReporterDetail() {
       <p className="sub">
         <Link href="/reporters/">Reporters</Link>
         {address ? <> / {shortAddress(address, 6)}</> : null}
+        {address ? (
+          <>
+            {" · "}
+            <Link href={reporterAnalyticsHref(address)}>Analytics</Link>
+            {" · "}
+            <Link href={`/reporter/audit/?address=${encodeURIComponent(address)}`}>
+              Audit report
+            </Link>
+          </>
+        ) : null}
       </p>
       {query.ok ? (
         <ReporterProfile key={address} address={address} />
@@ -122,11 +134,37 @@ function ReporterProfile({ address }: { address: string }) {
           View on Stellar Expert
         </a>
       </p>
+      <AnchorDisplay name={entry?.name} />
       {entry === null && !noIndexer ? (
         <p className="notice notice-info mt">
           This address is not an active entry in the reporter registry on {config.networkName}. It
           may have been removed, or it may be an issuer signing its own reports.
         </p>
+      ) : null}
+      {entry === null && !noIndexer && data !== undefined && (data?.assets?.length ?? 0) > 0 ? (
+        <p className="notice notice-bad mt" role="alert">
+          This address has posted reserve reports before but is no longer registered, so it may have
+          been banned or revoked by the registry admin.
+        </p>
+      ) : null}
+
+      {data && data.assets.length > 0 ? (
+        <section className="mt" aria-labelledby="decay-h">
+          <h2 id="decay-h">Score decay since last report</h2>
+          <p className="sub">
+            How long ago this reporter last posted for each asset. A tall bar means the report is
+            ageing without an update.
+          </p>
+          <DecayChart
+            now={now}
+            points={data.assets.map((a): DecayPoint => ({
+              sac: a.sac,
+              code: a.code ?? null,
+              bps: a.bps ?? null,
+              latestPostedAt: a.latestPostedAt,
+            }))}
+          />
+        </section>
       ) : null}
 
       <section className="mt" aria-labelledby="assets-h">
@@ -220,7 +258,8 @@ function ReporterProfile({ address }: { address: string }) {
                       <th scope="row">
                         <Link href={`/asset/?sac=${row.sac}`}>
                           {row.code ?? <span className="mono">{shortAddress(row.sac, 6)}</span>}
-                        </Link>
+                        </Link>{" "}
+                        <CopyButton value={row.sac} label="asset contract id" variant="icon" />
                         {row.code ? (
                           <div className="sub mono">{shortAddress(row.sac, 6)}</div>
                         ) : null}

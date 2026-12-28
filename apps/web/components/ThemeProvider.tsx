@@ -1,6 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 import { PREFERENCES_CHANGE_EVENT, touchPreferences } from "@/lib/preference-events";
 import {
   type ResolvedTheme,
@@ -99,13 +105,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     applyTheme(resolvedTheme);
   }, [resolvedTheme]);
 
-  const setTheme = (nextTheme: Theme) => {
+  const setTheme = useCallback((nextTheme: Theme) => {
     setStoredTheme(nextTheme);
     touchPreferences();
     const nextResolved = resolveTheme(nextTheme);
     applyTheme(nextResolved);
     notify();
-  };
+  }, []);
 
   return (
     <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme }}>

@@ -1,5 +1,6 @@
 import { TESTNET, type NetworkConfig } from "@plimsoll/sdk";
 import { Networks } from "@stellar/stellar-sdk";
+import { parseAnnouncement, type Announcement } from "./announcement";
 
 /**
  * Runtime configuration, baked in at build time from NEXT_PUBLIC_* variables.
@@ -16,6 +17,8 @@ export interface AppConfig {
   /** Stellar Expert base for the active network, or NEXT_PUBLIC_EXPLORER_URL when set. */
   explorerUrl: string;
   basePath: string;
+  /** Protocol-wide banner message, or null when none is configured. */
+  announcement: Announcement | null;
 }
 
 const STELLAR_EXPERT = "https://stellar.expert/explorer";
@@ -77,6 +80,12 @@ export const config: AppConfig = {
     stellarExpertUrl(networkPassphrase) ?? `${STELLAR_EXPERT}/testnet`,
   ).replace(/\/+$/, ""),
   basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? "",
+  announcement: parseAnnouncement({
+    message: process.env.NEXT_PUBLIC_ANNOUNCEMENT,
+    variant: process.env.NEXT_PUBLIC_ANNOUNCEMENT_VARIANT,
+    href: process.env.NEXT_PUBLIC_ANNOUNCEMENT_HREF,
+    linkLabel: process.env.NEXT_PUBLIC_ANNOUNCEMENT_LINK_LABEL,
+  }),
 };
 
 export const explorer = {

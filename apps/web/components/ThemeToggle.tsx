@@ -76,6 +76,10 @@ export function ThemeToggle() {
       nextIndex = (index + 1) % THEME_OPTIONS.length;
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
       nextIndex = (index - 1 + THEME_OPTIONS.length) % THEME_OPTIONS.length;
+    } else if (e.key === "Home") {
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      nextIndex = THEME_OPTIONS.length - 1;
     }
     if (nextIndex >= 0) {
       e.preventDefault();

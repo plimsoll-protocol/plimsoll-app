@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ago, bpsToPercent, formatUnits, shortAddress, tierLabel } from "@plimsoll/sdk";
 import {
+  CopyButton,
   Gauge,
   Skeleton,
   StatusPill,
@@ -104,7 +105,8 @@ function ShareContent() {
               rel="noreferrer"
             >
               {shortAddress(asset.issuer, 6)}
-            </a>
+            </a>{" "}
+            <CopyButton value={asset.issuer} label="issuer address" variant="icon" />
             {asset.toml?.home_domain ? <> · {asset.toml.home_domain}</> : null}
             {asset.toml?.org_name ? <> · {asset.toml.org_name}</> : null}
           </div>
@@ -165,16 +167,10 @@ function ShareContent() {
         <Link href={`/asset/?sac=${encodeURIComponent(sac)}`} className="button secondary">
           Full asset page →
         </Link>
-        <button
-          className="button secondary"
-          onClick={() => {
-            if (typeof navigator !== "undefined" && navigator.clipboard) {
-              void navigator.clipboard.writeText(window.location.href);
-            }
-          }}
-        >
-          Copy link
-        </button>
+        <CopyButton
+          value={typeof window === "undefined" ? "" : window.location.href}
+          label="share link"
+        />
       </div>
 
       <p className="sub mt" style={{ fontSize: "0.82rem" }}>

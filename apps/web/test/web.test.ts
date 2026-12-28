@@ -79,6 +79,11 @@ describe("buildCsp", () => {
     expect(csp).not.toContain("frame-ancestors");
   });
 
+  it("allows same-origin manifest and service worker", () => {
+    expect(directive("manifest-src")).toEqual(["'self'"]);
+    expect(directive("worker-src")).toEqual(["'self'"]);
+  });
+
   it("ignores non-URLs such as an indexer set to none", () => {
     expect(originOf("none")).toBeNull();
     expect(originOf("")).toBeNull();

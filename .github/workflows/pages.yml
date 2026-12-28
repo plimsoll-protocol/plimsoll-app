@@ -87,7 +87,8 @@ jobs:
           echo "$code $base/no-such-page/"
           [ "$code" = 404 ] || exit 1
           grep -q "Page not found" missing.html || { echo "missing custom 404"; exit 1; }
-          grep -q "href=\"$base/\"" missing.html || { echo "dashboard link lacks base path"; exit 1; }
+          grep -q "href=\"/${{ github.event.repository.name }}/\"" missing.html \
+            || { echo "dashboard link lacks base path"; exit 1; }
 
       - name: Check the demo issuer's stellar.toml is readable cross-origin
         run: |

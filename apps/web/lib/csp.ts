@@ -53,6 +53,8 @@ export function buildCsp({ endpoints, delivery = "meta" }: CspInput): string {
     // The configured services, plus https: because the app fetches issuer
     // stellar.toml files and reserve documents from arbitrary hosts.
     ["connect-src", ["'self'", ...origins, "https:"]],
+    ["manifest-src", ["'self'"]],
+    ["worker-src", ["'self'"]],
     ["object-src", ["'none'"]],
     ["base-uri", ["'self'"]],
     ["form-action", ["'self'"]],

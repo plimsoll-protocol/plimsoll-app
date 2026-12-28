@@ -13,7 +13,11 @@ import {
 } from "@plimsoll/sdk";
 import { config, explorer } from "@/lib/config";
 import { contracts, loadAssets } from "@/lib/data";
+import { CopyButton } from "@/components/ui";
 import { unissuedWarning } from "@/lib/watch";
+import { registrationState, registrationSteps } from "@/lib/asset-registration";
+import { failTxToast, stageTxToast, startTxToast, succeedTxToast } from "@/lib/tx-toast";
+import { toastStore } from "@/lib/toast";
 import { connectWallet, signXdr } from "@/lib/wallet";
 
 type Step =
@@ -61,36 +65,81 @@ export default function ListPage() {
   }, [issuer, issuerValid]);
 
   const warning = unissuedWarning(code, issuerCodes);
+  const [listedOnLedger, setListedOnLedger] = useState<boolean | null>(null);
+  const regState = registrationState(code, issuer, listedOnLedger, null);
 
   const valid = /^[a-zA-Z0-9]{1,12}$/.test(code) && issuerValid;
   const sac = valid ? sacAddress(code, issuer, config.network.networkPassphrase) : "";
 
-  const signAndSend = async (prepare: (source: string) => Promise<string>, label: string) => {
+  useEffect(() => {
+    setListedOnLedger(null);
+    if (!sac) return;
+    let cancelled = false;
+    contracts
+      .getAsset(sac)
+      .then((a) => {
+        if (!cancelled) setListedOnLedger(a !== null);
+      })
+      .catch(() => {
+        if (!cancelled) setListedOnLedger(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sac]);
+
+  const signAndSend = async (
+    prepare: (source: string) => Promise<string>,
+    label: string,
+    toastId: string,
+  ) => {
     const source = await connectWallet();
+    stageTxToast(toastId, "preparing");
     setStep({ kind: "busy", msg: `Preparing ${label}…` });
     const xdr = await prepare(source);
+    stageTxToast(toastId, "signing");
     setStep({ kind: "busy", msg: "Waiting for your signature…" });
     const signed = await signXdr(xdr, source);
+    stageTxToast(toastId, "submitting");
     setStep({ kind: "busy", msg: "Submitting…" });
     return contracts.submit(signed);
   };
 
   const list = async () => {
+    const toastId = startTxToast("List asset");
     try {
+      stageTxToast(toastId, "preparing");
       setStep({ kind: "busy", msg: "Checking the coverage ledger…" });
       const existing = await contracts.getAsset(sac);
       if (existing) {
+        succeedTxToast(toastId, {
+          title: "Already listed",
+          message: "The coverage ledger already tracks this asset.",
+        });
         setStep({ kind: "listed", sac, already: true });
         return;
       }
-      const hash = await signAndSend((src) => contracts.prepareListAsset(src, sac), "listing");
+      const prepare = (src: string) => contracts.prepareListAsset(src, sac);
+      const hash = await signAndSend(prepare, "listing", toastId);
+      succeedTxToast(toastId, {
+        title: "Asset listed",
+        message: "The indexer will start posting supply.",
+        txHash: hash,
+      });
       setStep({ kind: "listed", sac, already: false, hash });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       // No SAC deployed yet for this asset: the call fails before reaching our contract.
       if (/MissingValue|non-existent|contract.*not found|Error\(Storage/i.test(msg)) {
+        toastStore.update(toastId, {
+          kind: "info",
+          title: "Asset contract needed",
+          message: "Deploy this asset's Stellar Asset Contract, then list it.",
+          durationMs: 10_000,
+        });
         setStep({ kind: "needs-sac", sac });
       } else {
+        failTxToast(toastId, { title: "Listing failed", message: friendly(e, msg) });
         setStep({
           kind: "err",
           msg: friendly(e, msg),
@@ -100,14 +149,15 @@ export default function ListPage() {
   };
 
   const deploySac = async () => {
+    const toastId = startTxToast("Deploy asset contract");
     try {
-      await signAndSend(
-        (src) => contracts.prepareDeploySac(src, code, issuer),
-        "asset contract deployment",
-      );
+      const prepare = (src: string) => contracts.prepareDeploySac(src, code, issuer);
+      const hash = await signAndSend(prepare, "asset contract deployment", toastId);
+      succeedTxToast(toastId, { title: "Asset contract deployed", txHash: hash });
       await list();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      failTxToast(toastId, { title: "Deployment failed", message: friendly(e, msg) });
       setStep({ kind: "err", msg: friendly(e, msg) });
     }
   };
@@ -180,7 +230,8 @@ export default function ListPage() {
         ) : null}
         {valid ? (
           <p className="sub">
-            Asset contract on {config.networkName}: <code className="break">{sac}</code>
+            Asset contract on {config.networkName}: <code className="break">{sac}</code>{" "}
+            <CopyButton value={sac} label="asset contract id" variant="icon" />
           </p>
         ) : null}
         <div>
@@ -189,6 +240,26 @@ export default function ListPage() {
           </button>
         </div>
       </form>
+
+      <section aria-label="Registration status" className="card mt" style={{ maxWidth: 680 }}>
+        <h2 style={{ marginTop: 0 }}>Submit for coverage indexing</h2>
+        {regState.kind === "already-listed" ? (
+          <p className="notice notice-ok">
+            Already listed — the indexer is already tracking this asset.{" "}
+            <Link href={`/asset/?sac=${sac}`}>Open the asset page</Link>
+          </p>
+        ) : null}
+        {regState.kind === "invalid" ? (
+          <p className="notice notice-bad" role="alert">
+            {regState.error}
+          </p>
+        ) : null}
+        <ol>
+          {registrationSteps(regState).map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </section>
 
       <div aria-live="polite" className="mt" style={{ maxWidth: 680 }}>
         {step.kind === "busy" ? <p className="notice notice-info">{step.msg}</p> : null}
@@ -202,7 +273,8 @@ export default function ListPage() {
                 {" · "}
                 <a href={explorer.tx(step.hash)} target="_blank" rel="noreferrer">
                   transaction
-                </a>
+                </a>{" "}
+                <CopyButton value={step.hash} label="transaction hash" variant="icon" />
               </>
             ) : null}
           </p>

@@ -59,6 +59,11 @@ export const PAGE_ENTRIES: readonly SearchEntry[] = [
     "transcriber",
   ]),
   page("/mainnet/", "Mainnet watch", "Reserve figures for mainnet assets", ["mainnet", "watch"]),
+  page("/analytics/", "Analytics", "Coverage posted and unique reporters over time", [
+    "stats",
+    "reporters",
+    "history",
+  ]),
   page("/report/", "Post a report", "Sign and submit a reserve report", ["reserve", "submit"]),
   page("/list/", "List an asset", "Add an asset to the coverage ledger", ["listing", "add"]),
   page("/integrate/", "Integrate", "Call is_covered() from your contract", ["developers", "sdk"]),

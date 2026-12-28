@@ -53,17 +53,19 @@ export function useAutoRefresh(load: () => Promise<void>, options: AutoRefreshOp
     loadRef.current = load;
   }, [load]);
 
-  const run = useCallback((force = false) => {
-    if (inFlight.current) return;
+  const run = useCallback((force = false): Promise<void> => {
+    if (inFlight.current) return Promise.resolve();
     const hidden = typeof document !== "undefined" && document.hidden;
-    if (!force && !shouldRefresh(hidden, Date.now(), lastAt.current)) return;
+    if (!force && !shouldRefresh(hidden, Date.now(), lastAt.current)) return Promise.resolve();
     inFlight.current = true;
     lastAt.current = Date.now();
     setRefreshing(true);
     setError(null);
-    void loadRef
-      .current()
-      .then(() => setNow(nowSecs()))
+    return Promise.resolve()
+      .then(() => loadRef.current())
+      .then(() => {
+        setNow(nowSecs());
+      })
       .catch((err: unknown) => setError(errorMessage(err)))
       .finally(() => {
         inFlight.current = false;
@@ -73,12 +75,12 @@ export function useAutoRefresh(load: () => Promise<void>, options: AutoRefreshOp
 
   useEffect(() => {
     // A forced first load also runs in a background tab: it is not a refetch.
-    run(true);
+    void run(true);
     const polling = window.setInterval(() => run(), intervalMs);
     const clock = window.setInterval(() => setNow(nowSecs()), tickMs);
     const onVisible = () => {
       setNow(nowSecs());
-      run();
+      void run();
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
@@ -91,5 +93,5 @@ export function useAutoRefresh(load: () => Promise<void>, options: AutoRefreshOp
     // `load` changes when the selected asset changes; `run` is stable.
   }, [load, run, intervalMs, tickMs]);
 
-  return { now, refreshing, error, refresh: () => run(true) };
+  return { now, refreshing, error, refresh: (): Promise<void> => run(true) };
 }

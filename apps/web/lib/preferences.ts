@@ -144,10 +144,7 @@ export interface PreferenceMerge {
 }
 
 /** Newer timestamp wins; ties keep the local copy. */
-export function mergePreferences(
-  local: UserPreferences,
-  remote: UserPreferences,
-): PreferenceMerge {
+export function mergePreferences(local: UserPreferences, remote: UserPreferences): PreferenceMerge {
   if (remote.updatedAt > local.updatedAt) return { preferences: remote, source: "remote" };
   return { preferences: local, source: "local" };
 }

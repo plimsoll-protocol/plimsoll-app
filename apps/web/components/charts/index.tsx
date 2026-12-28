@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { ChartImage, type ChartImageSource } from "./ChartImage";
+
+export { ChartImage, ChartImageFrame, ChartPlaceholder } from "./ChartImage";
+export type { ChartImageProps, ChartImageSource } from "./ChartImage";
 
 export interface BarDataPoint {
   label: string;
@@ -10,6 +14,17 @@ export interface BarDataPoint {
 export interface LineDataPoint {
   label: string;
   value: number | null;
+}
+
+/**
+ * Canvas `fillStyle` does not understand `var(--x)`, so colours that come from
+ * the theme or the chart palette are read from the document first.
+ */
+export function cssColor(value: string): string {
+  if (typeof document === "undefined" || !value.startsWith("var(")) return value;
+  const name = value.slice(4, -1).trim();
+  const resolved = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return resolved || value;
 }
 
 function cssVar(name: string, fallback: string): string {
@@ -41,15 +56,18 @@ function setupCanvas(
 export function ChartBar({
   data,
   height = 280,
-  ariaLabel = "Bar chart",
+  ariaLabel = "Bar chart of reports per day",
+  image,
 }: {
   data: BarDataPoint[];
   height?: number;
   ariaLabel?: string;
+  image?: ChartImageSource;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (image) return;
     const canvas = canvasRef.current;
     if (!canvas || data.length === 0) return;
     const setup = setupCanvas(canvas, height);
@@ -100,7 +118,19 @@ export function ChartBar({
     ctx.lineTo(padding.left, padding.top + chartHeight);
     ctx.lineTo(padding.left + chartWidth, padding.top + chartHeight);
     ctx.stroke();
-  }, [data, height]);
+  }, [data, height, image]);
+
+  if (image) {
+    return (
+      <ChartImage
+        src={image.src}
+        alt={image.alt ?? "Bar chart of reports per day"}
+        width={image.width ?? 640}
+        height={image.height ?? height}
+        blurDataUrl={image.blurDataUrl}
+      />
+    );
+  }
 
   return <canvas ref={canvasRef} role="img" aria-label={ariaLabel} />;
 }
@@ -108,15 +138,18 @@ export function ChartBar({
 export function ChartPie({
   data,
   height = 280,
-  ariaLabel = "Pie chart",
+  ariaLabel = "Pie chart of tier distribution",
+  image,
 }: {
   data: { label: string; value: number; color: string }[];
   height?: number;
   ariaLabel?: string;
+  image?: ChartImageSource;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (image) return;
     const canvas = canvasRef.current;
     if (!canvas || data.length === 0) return;
     const total = data.reduce((sum, d) => sum + d.value, 0);
@@ -142,7 +175,7 @@ export function ChartPie({
       ctx.moveTo(centerX, centerY);
       ctx.arc(centerX, centerY, radius, startAngle, endAngle);
       ctx.closePath();
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = cssColor(d.color);
       ctx.fill();
 
       const midAngle = startAngle + sliceAngle / 2;
@@ -163,12 +196,24 @@ export function ChartPie({
 
     data.forEach((d, i) => {
       const x = legendX + i * 120;
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = cssColor(d.color);
       ctx.fillRect(x, legendY - 6, 12, 12);
-      ctx.fillStyle = cssVar("--ink-2", "#44515f");
+      ctx.fillStyle = cssVar("--chart-axis", "#44515f");
       ctx.fillText(`${d.label} (${d.value})`, x + 18, legendY);
     });
-  }, [data, height]);
+  }, [data, height, image]);
+
+  if (image) {
+    return (
+      <ChartImage
+        src={image.src}
+        alt={image.alt ?? "Pie chart of tier distribution"}
+        width={image.width ?? 640}
+        height={image.height ?? height}
+        blurDataUrl={image.blurDataUrl}
+      />
+    );
+  }
 
   return <canvas ref={canvasRef} role="img" aria-label={ariaLabel} />;
 }

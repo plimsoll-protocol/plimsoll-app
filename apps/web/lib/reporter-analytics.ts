@@ -220,9 +220,7 @@ export function coverageShare(
       shareBps,
     });
   }
-  return rows.sort(
-    (a, b) => (b.shareBps ?? -1) - (a.shareBps ?? -1) || a.sac.localeCompare(b.sac),
-  );
+  return rows.sort((a, b) => (b.shareBps ?? -1) - (a.shareBps ?? -1) || a.sac.localeCompare(b.sac));
 }
 
 /** Basis-point share of listed assets this reporter has reported on. */

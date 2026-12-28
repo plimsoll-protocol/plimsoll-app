@@ -156,10 +156,7 @@ function ReporterAnalytics({ address }: { address: string }) {
               value={bpsToPercent(scoreBps) ?? "—"}
               sub="Weighted by signer tier"
             />
-            <Stat
-              label="Latest report"
-              value={reports[0] ? ago(now - reports[0].postedAt) : "—"}
-            />
+            <Stat label="Latest report" value={reports[0] ? ago(now - reports[0].postedAt) : "—"} />
           </div>
 
           <section className="card mt" aria-labelledby="posting-frequency-h">
