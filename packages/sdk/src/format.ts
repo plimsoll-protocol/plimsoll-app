@@ -42,6 +42,34 @@ export function bpsToPercent(bps: number): string | null {
   return `${(bps / 100).toFixed(2)}%`;
 }
 
+/**
+ * The reserve/supply ratio in basis points, rounded down, for previewing a
+ * coverage figure without a contract call. Both amounts are in the same
+ * smallest units; the arithmetic is `bigint` throughout, so it is exact at any
+ * size.
+ *
+ * Returns `0n` when `supply` is 0. The contract reports `NOTHING_OWED_BPS`
+ * there instead, so check the supply first if "nothing owed" should read
+ * differently from "nothing backing it".
+ *
+ * @param reserves - Reserves held, in smallest units.
+ * @param supply - Supply owed, in smallest units.
+ * @returns Basis points: `10_000n` is 100%.
+ * @throws RangeError if either amount is negative.
+ *
+ * @example
+ * ```ts
+ * computeCoverageBps(1_020_000n, 1_000_000n); // 10200n
+ * ```
+ */
+export function computeCoverageBps(reserves: bigint, supply: bigint): bigint {
+  if (reserves < 0n || supply < 0n) {
+    throw new RangeError("reserves and supply must not be negative");
+  }
+  if (supply === 0n) return 0n;
+  return (reserves * 10_000n) / supply;
+}
+
 export type CoverageStatus = "covered" | "under" | "stale" | "unknown";
 
 /**

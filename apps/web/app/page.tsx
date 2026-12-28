@@ -123,11 +123,25 @@ function Dashboard() {
   );
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(nowSecs());
+  const [offline, setOffline] = useState(false);
+  const [snapshotAt, setSnapshotAt] = useState<number | null>(null);
+  const [usingSnapshot, setUsingSnapshot] = useState(false);
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
   const cancelRef = useRef<(() => void) | null>(null);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const update = () => setOffline(typeof navigator !== "undefined" && !navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
 
   const fetch = useCallback(() => {
     if (cancelRef.current) cancelRef.current();
@@ -135,16 +149,28 @@ function Dashboard() {
     cancelRef.current = () => {
       cancelled = true;
     };
-    loadAssets()
+    return loadAssets()
       .then((list) => {
         if (!cancelled) {
           setAssets(list);
           setNow(nowSecs());
           setError(null);
+          setUsingSnapshot(false);
+          setSnapshotAt(Date.now());
+          saveAssetSnapshot(list);
         }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+        if (cancelled) return;
+        const snapshot = readAssetSnapshot();
+        if (snapshot && snapshot.assets.length > 0) {
+          setAssets(snapshot.assets);
+          setSnapshotAt(snapshot.savedAt);
+          setUsingSnapshot(true);
+          setError(null);
+          return;
+        }
+        setError(err instanceof Error ? err.message : String(err));
       });
   }, []);
 
@@ -189,18 +215,6 @@ function Dashboard() {
       navigate: (sac) => router.push(`/asset/?sac=${sac}`),
     });
   }, [router]);
-
-  useEffect(() => {
-    if (restorationAttempted) return;
-    restorationAttempted = true;
-
-    void attemptRestore({
-      getStored: getLastAsset,
-      clearStored: clearLastAsset,
-      loadAsset,
-      navigate: (sac) => router.push(`/asset/?sac=${sac}`),
-    });
-  }, [router]);
   const tierFiltered = useMemo(() => {
     if (!assets) return null;
     if (!tier) return assets;
@@ -229,6 +243,10 @@ function Dashboard() {
 
   return (
     <>
+      <PullToRefresh onRefresh={refresh} />
+      {assets !== null ? (
+        <JsonLd id="asset-list-jsonld" data={assetListJsonLd(filtered ?? assets, { now })} />
+      ) : null}
       <section className="hero">
         <div className="eyebrow">Reserve coverage for Stellar-issued assets</div>
         <h1>Is it backed? Check before you take it.</h1>
@@ -259,6 +277,14 @@ function Dashboard() {
           />
         </div>
       </div>
+
+      {offline || usingSnapshot ? (
+        <p className="notice notice-warn mt" role="status" data-testid="offline-dashboard-notice">
+          {offline ? "Offline." : "Showing saved data."}
+          {snapshotAt ? ` Last updated ${new Date(snapshotAt).toLocaleString()}.` : ""}
+          {usingSnapshot ? " Live data could not be loaded." : ""}
+        </p>
+      ) : null}
 
       {assets !== null ? (
         <div className="mt" style={{ maxWidth: 480 }}>

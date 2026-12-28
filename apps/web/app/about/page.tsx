@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AppImage } from "@/components/AppImage";
 import { config } from "@/lib/config";
 
 export const metadata: Metadata = { title: "How it works" };
@@ -15,6 +16,19 @@ export default function AboutPage() {
         Plimsoll does the same for assets issued on Stellar: the liabilities go on one side, the
         reserves on the other, and the line is at 100%.
       </p>
+
+      <figure className="about-figure">
+        <AppImage
+          src="/walkthrough-dashboard.png"
+          alt="Plimsoll dashboard showing asset cards with coverage ratios, status pills and tier badges"
+          width={1280}
+          height={1150}
+          sizes="(max-width: 760px) 100vw, 760px"
+        />
+        <figcaption className="sub">
+          The asset list shows each asset&apos;s coverage ratio, status and report tier at a glance.
+        </figcaption>
+      </figure>
 
       <h2>The problem</h2>
       <p>

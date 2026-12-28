@@ -3,34 +3,24 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ago } from "@plimsoll/sdk";
+import { PROTOCOL_VERSION, ago } from "@plimsoll/sdk";
 import { assetFromSearch } from "@/lib/asset-query";
 import { config, explorer } from "@/lib/config";
 import { loadIndexerStatus, type IndexerStatus } from "@/lib/data";
 import { handleGlobalShortcut } from "@/lib/keyboard-shortcuts";
+import { DOCS_URL, NAV_ITEMS, isCurrentPath } from "@/lib/nav";
 import { toggleTheme } from "@/lib/theme";
 import { SearchPalette } from "./SearchPalette";
 import { ShortcutDialog } from "./ShortcutDialog";
 import { ThemeToggle } from "./ThemeToggle";
+import { useTheme } from "./ThemeProvider";
 import { PlimsollMark } from "./ui";
-
-const NAV = [
-  { href: "/", label: "Assets" },
-  { href: "/reporters/", label: "Reporters" },
-  { href: "/mainnet/", label: "Mainnet watch" },
-  { href: "/analytics/", label: "Analytics" },
-  { href: "/report/", label: "Post a report" },
-  { href: "/list/", label: "List an asset" },
-  { href: "/integrate/", label: "Integrate" },
-  { href: "/about/", label: "How it works" },
-  { href: "/settings/", label: "Alert settings" },
-];
-
-const DOCS_URL = "https://plimsoll-protocol.gitbook.io/plimsoll-protocol-docs/";
 
 export function Header() {
   const path = usePathname();
   const router = useRouter();
+  const headerSummary = useHeaderSummary();
+  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -41,6 +31,12 @@ export function Header() {
   const search = useRef<HTMLInputElement>(null);
   const shortcutsDialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const { resolvedTheme, setTheme } = useTheme();
+  // The key handler is registered once, so it reads the current theme through a ref.
+  const themeRef = useRef({ resolvedTheme, setTheme });
+  useEffect(() => {
+    themeRef.current = { resolvedTheme, setTheme };
+  }, [resolvedTheme, setTheme]);
 
   const openShortcuts = () => {
     const active = document.activeElement;
@@ -69,14 +65,19 @@ export function Header() {
   };
 
   useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       handleGlobalShortcut(event, {
         focusSearch: () => search.current?.focus(),
-        toggleTheme: () =>
-          toggleTheme(
-            document.documentElement,
-            window.matchMedia("(prefers-color-scheme: dark)").matches,
-          ),
+        toggleTheme: () => {
+          const current = themeRef.current;
+          current.setTheme(current.resolvedTheme === "dark" ? "light" : "dark");
+        },
         refresh: () => window.location.reload(),
         openCheatsheet: openShortcuts,
         closeCheatsheet: closeShortcuts,
@@ -113,8 +114,10 @@ export function Header() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
+  const summary = headerSummary?.summary;
+
   return (
-    <header className="site-header">
+    <header className="site-header" data-scrolled={scrolled ? "true" : undefined}>
       <div className="wrap">
         <Link href="/" className="brand">
           <PlimsollMark />
@@ -154,6 +157,16 @@ export function Header() {
         </form>
         <SearchPalette />
         <div className="header-actions">
+          <button
+            type="button"
+            className="secondary shortcut-trigger"
+            aria-haspopup="dialog"
+            aria-expanded={shortcutsOpen}
+            aria-keyshortcuts="?"
+            onClick={openShortcuts}
+          >
+            Shortcuts <kbd aria-hidden="true">?</kbd>
+          </button>
           <ThemeToggle />
           <button
             ref={button}
@@ -174,15 +187,11 @@ export function Header() {
           data-open={open ? "true" : "false"}
           aria-label="Main"
         >
-          {NAV.map((item) => (
+          {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              aria-current={
-                path === item.href || (item.href !== "/" && path?.startsWith(item.href))
-                  ? "page"
-                  : undefined
-              }
+              aria-current={isCurrentPath(item.href, path) ? "page" : undefined}
             >
               {item.label}
             </Link>
@@ -192,6 +201,14 @@ export function Header() {
           </a>
         </nav>
       </div>
+      {summary?.active ? (
+        <div className="header-asset-summary" data-testid="header-asset-summary">
+          <div className="wrap">
+            <span className="sr-only">Current asset:</span>
+            {summary.content}
+          </div>
+        </div>
+      ) : null}
       {shortcutsOpen ? (
         <ShortcutDialog
           dialogRef={shortcutsDialog}
@@ -260,16 +277,80 @@ export function IndexerStatusIndicator({
   );
 }
 
-export function Footer({ status }: { status?: IndexerStatus | null }) {
+/**
+ * Footer indicator for the Stellar RPC endpoint the app reads from. Probes
+ * `getHealth` on mount and then every RPC_POLL_MS (skipping hidden tabs), so
+ * a dead endpoint shows as unreachable instead of pages failing silently.
+ * Passing `status` renders that state without probing (tests, stories).
+ */
+export function RpcStatusIndicator({ status: initialStatus }: { status?: RpcStatus }) {
+  const [status, setStatus] = useState<RpcStatus>(initialStatus ?? { state: "checking" });
+  const [prevInitial, setPrevInitial] = useState(initialStatus);
+
+  if (prevInitial !== initialStatus) {
+    setPrevInitial(initialStatus);
+    if (initialStatus) setStatus(initialStatus);
+  }
+
+  useEffect(() => {
+    if (initialStatus !== undefined) return;
+    let cancelled = false;
+    const probe = () => {
+      if (document.hidden) return;
+      loadRpcStatus().then((s) => {
+        if (!cancelled) setStatus(s);
+      });
+    };
+    probe();
+    const timer = setInterval(probe, RPC_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [initialStatus]);
+
+  const dot =
+    status.state === "connected" ? "ok" : status.state === "checking" ? "lagging" : "unreachable";
+
+  return (
+    <span
+      className={`rpc-status ${status.state}`}
+      data-testid="rpc-status"
+      data-status={status.state}
+      role="status"
+      aria-live="polite"
+    >
+      <span className={`status-dot status-dot-${dot}`} aria-hidden="true" />
+      <span>{rpcStatusLabel(status, config.networkName)}</span>
+    </span>
+  );
+}
+
+export function Footer({
+  status,
+  rpcStatus,
+}: {
+  status?: IndexerStatus | null;
+  rpcStatus?: RpcStatus;
+}) {
   return (
     <footer className="site-footer">
       <div className="wrap">
         <span>
           Plimsoll — reserve coverage for Stellar-issued assets. Unaudited software on{" "}
-          {config.networkName}.
+          {config.networkName}.{" "}
+          <span
+            title={`Deployed contract version v${PROTOCOL_VERSION}`}
+            aria-label={`Protocol version ${PROTOCOL_VERSION}`}
+            style={{ opacity: 0.6, fontSize: "0.85em" }}
+          >
+            v{PROTOCOL_VERSION}
+          </span>
         </span>
+        <RpcStatusIndicator status={rpcStatus} />
         <IndexerStatusIndicator status={status} />
         <span className="row">
+          <Link href="/history/">Transaction history</Link>
           <a href={DOCS_URL} target="_blank" rel="noreferrer">
             Docs
           </a>

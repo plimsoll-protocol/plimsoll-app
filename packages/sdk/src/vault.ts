@@ -1,5 +1,6 @@
 import { Contract } from "@stellar/stellar-sdk";
 import { ContractClient, addr, big, i128, num, opt, type Raw } from "./contract";
+import type { RetryPolicy } from "./retry";
 import type { NetworkConfig, Tier, WithdrawalRequest } from "./types";
 
 /** The vault's fixed coverage requirement. */
@@ -39,8 +40,8 @@ export function decodeWithdrawalRequest(raw: Raw): WithdrawalRequest {
 export class CoveredVaultClient extends ContractClient {
   readonly vault: Contract;
 
-  constructor(config: NetworkConfig, vaultId: string) {
-    super(config);
+  constructor(config: NetworkConfig, vaultId: string, retryPolicy: RetryPolicy = {}) {
+    super(config, retryPolicy);
     this.vault = new Contract(vaultId);
   }
 

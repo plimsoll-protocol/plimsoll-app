@@ -15,6 +15,7 @@ import { CopyButton } from "@/components/ui";
 import { explorer } from "@/lib/config";
 import { contracts, loadAssets, type AssetView } from "@/lib/data";
 import { checkAmount } from "@/lib/report-preview";
+import { failTxToast, stageTxToast, startTxToast, succeedTxToast } from "@/lib/tx-toast";
 import { WalletError, connectWallet, signXdr } from "@/lib/wallet";
 
 type Status =
@@ -96,6 +97,7 @@ export default function ReportForm() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!address || !tier || amountCheck.kind !== "valid" || preview?.warning) return;
+    const toastId = startTxToast("Post a reserve report");
     try {
       const units = amountCheck.units;
       const asOfSecs = Math.floor(new Date(`${asOf}T00:00:00Z`).getTime() / 1000);
@@ -108,13 +110,21 @@ export default function ReportForm() {
         docHash,
         docUri,
       });
+      stageTxToast(toastId, "signing");
       setStatus({ kind: "busy", msg: "Waiting for your signature…" });
       const signed = await signXdr(xdr, address);
+      stageTxToast(toastId, "submitting");
       setStatus({ kind: "busy", msg: "Submitting…" });
       const hash = await contracts.submit(signed);
+      succeedTxToast(toastId, {
+        title: `Report posted as ${tierLabel(tier)}`,
+        message: "The dashboard updates when the indexer picks it up.",
+        txHash: hash,
+      });
       setStatus({ kind: "ok", hash, tier });
     } catch (err) {
       const msg = err instanceof WalletError || err instanceof Error ? err.message : String(err);
+      failTxToast(toastId, { title: "Reserve report failed", message: friendly(err, msg) });
       setStatus({ kind: "err", msg: friendly(err, msg) });
     }
   };

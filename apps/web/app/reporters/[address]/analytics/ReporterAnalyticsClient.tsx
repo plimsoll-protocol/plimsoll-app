@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ago, shortAddress, Tier, tierLabel } from "@plimsoll/sdk";
-import { CopyButton, Skeleton, Stat, nowSecs } from "@/components/ui";
+import { Skeleton, Stat, nowSecs } from "@/components/ui";
 import { explorer } from "@/lib/config";
 import { indexer, loadReporterNames } from "@/lib/data";
 import { loadReporterReports } from "@/lib/reporter-data";
@@ -93,8 +93,7 @@ export default function ReporterAnalyticsClient({ address }: { address: string }
           <p className="sub">
             <Link href={explorer.account(address)} target="_blank" rel="noreferrer">
               View on explorer
-            </Link>{" "}
-            <CopyButton value={address} label="reporter address" variant="icon" />
+            </Link>
           </p>
         </div>
         <div className="row">
@@ -141,7 +140,7 @@ export default function ReporterAnalyticsClient({ address }: { address: string }
             <h2 id="reports-per-day">Reports per day</h2>
             <p className="sub">
               Number of reserve reports posted by this reporter, grouped by the report&apos;s as-of
-              date.
+              date. Hover or focus the chart to read exact values.
             </p>
             {barData.length > 0 ? (
               <ChartBar data={barData} height={280} />
@@ -155,6 +154,7 @@ export default function ReporterAnalyticsClient({ address }: { address: string }
             <p className="sub">
               Breakdown of reports by signer tier. Auditor-signed (tier 3) carries the highest
               assurance; transcribed (tier 1) is a third-party transcription of a document.
+              Hover or focus a slice to read exact values.
             </p>
             {pieData.length > 0 ? (
               <ChartPie

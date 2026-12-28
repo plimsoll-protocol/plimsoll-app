@@ -34,6 +34,7 @@ import {
   type SortDirection,
 } from "@/lib/reporters";
 import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
+import { touchPreferences } from "@/lib/preference-events";
 import { RefreshControls } from "@/components/RefreshControls";
 import { useVirtualWindow } from "@/components/virtualization";
 
@@ -83,6 +84,25 @@ function SortTh({
 function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
   const [sortKey, setSortKey] = useState<InTableSort>("name");
   const [sortDir, setSortDir] = useState<SortDirection>("asc");
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    reporter: IndexerReporter;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setContextMenu(null);
+    };
+    const onClick = () => setContextMenu(null);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [contextMenu]);
 
   const hasExtended = group.reporters.some(
     (r) =>
@@ -222,6 +242,10 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
                 key={reporter.address}
                 aria-rowindex={windowed ? first + index + 2 : undefined}
                 className={windowed ? "virtualized-reporter-row" : undefined}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setContextMenu({ x: event.clientX, y: event.clientY, reporter });
+                }}
               >
                 <td>
                   <Link href={reporterHref(reporter.address)}>
@@ -277,6 +301,37 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
           ) : null}
         </tbody>
       </table>
+      {contextMenu ? (
+        <div
+          role="menu"
+          aria-label="Reporter actions"
+          className="context-menu"
+          style={{ position: "fixed", top: contextMenu.y, left: contextMenu.x, zIndex: 1000 }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              window.location.assign(reporterHref(contextMenu.reporter.address));
+              setContextMenu(null);
+            }}
+          >
+            View reporter
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              void navigator.clipboard?.writeText(contextMenu.reporter.address);
+              setContextMenu(null);
+            }}
+          >
+            Copy address
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -322,6 +377,7 @@ export default function ReportersPage() {
   const setPanel = (open: boolean) => {
     setPanelOpen(open);
     writeFilterPanelOpen(typeof window === "undefined" ? null : window.localStorage, open);
+    touchPreferences();
   };
 
   const filtered = reporters ? filterReporters(reporters, filter) : [];
@@ -342,7 +398,8 @@ export default function ReportersPage() {
       <p className="sub" style={{ maxWidth: 680 }}>
         Reserve figures carry the weight of whoever signed them. These are the auditors,
         transcribers and supply posters registered on {config.networkName}, their stake, report and
-        dispute history, and when each was last updated.
+        dispute history, and when each was last updated.{" "}
+        <Link href="/reporters/diversity/">Diversity leaderboard →</Link>
       </p>
 
       {noIndexer ? (

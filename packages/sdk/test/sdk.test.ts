@@ -7,12 +7,14 @@ import {
   IndexerClient,
   IndexerError,
   NOTHING_OWED_BPS,
+  PROTOCOL_VERSION,
   PlimsollContracts,
   TESTNET,
   Tier,
   ago,
   bpsToPercent,
   bytes32,
+  computeCoverageBps,
   coverageStatus,
   decodeCoverage,
   decodeReport,
@@ -50,6 +52,35 @@ describe("format", () => {
     expect(bpsToPercent(10_200)).toBe("102.00%");
     expect(bpsToPercent(9_999)).toBe("99.99%");
     expect(bpsToPercent(NOTHING_OWED_BPS)).toBeNull();
+  });
+
+  it("computes coverage in basis points", () => {
+    expect(computeCoverageBps(1_020_000n, 1_000_000n)).toBe(10_200n);
+    expect(computeCoverageBps(1_000_000n, 1_000_000n)).toBe(10_000n);
+    expect(computeCoverageBps(0n, 1_000_000n)).toBe(0n);
+  });
+
+  it("computes zero coverage when the supply is zero", () => {
+    expect(computeCoverageBps(0n, 0n)).toBe(0n);
+    expect(computeCoverageBps(1_000_000n, 0n)).toBe(0n);
+  });
+
+  it("rounds coverage down, so a shortfall never reads as fully backed", () => {
+    expect(computeCoverageBps(9_999_999n, 10_000_000n)).toBe(9_999n);
+    expect(computeCoverageBps(1n, 10_000n)).toBe(1n);
+    expect(computeCoverageBps(1n, 10_001n)).toBe(0n);
+  });
+
+  it("computes coverage exactly at the largest i128 amounts", () => {
+    const max = 2n ** 127n - 1n;
+    expect(computeCoverageBps(max, max)).toBe(10_000n);
+    expect(computeCoverageBps(max - 1n, max)).toBe(9_999n);
+    expect(computeCoverageBps(max, 1n)).toBe(max * 10_000n);
+  });
+
+  it("refuses negative amounts", () => {
+    expect(() => computeCoverageBps(-1n, 1n)).toThrow(RangeError);
+    expect(() => computeCoverageBps(1n, -1n)).toThrow(RangeError);
   });
 
   it("classifies status", () => {
@@ -117,6 +148,10 @@ describe("contract helpers", () => {
     expect(sacAddress(code, issuer, TESTNET.networkPassphrase)).toBe(sac);
   });
 
+  it("exports a semver PROTOCOL_VERSION", () => {
+    expect(PROTOCOL_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it("rejects malformed hashes", () => {
     expect(() => bytes32("abcd")).toThrow();
     const native = scValToNative(bytes32("ab".repeat(32))) as Uint8Array;
@@ -155,6 +190,30 @@ describe("contract helpers", () => {
       supplyTimestamp: 6,
       reportAsOf: 7,
     });
+  });
+});
+
+describe("prepareBatchPostReserve", () => {
+  it("rejects an empty batch", async () => {
+    const c = new PlimsollContracts(TESTNET);
+    await expect(c.prepareBatchPostReserve([])).rejects.toThrow("entries must not be empty");
+  });
+
+  it("rejects a batch with mismatched reporters", async () => {
+    const c = new PlimsollContracts(TESTNET);
+    const base = {
+      sac: TESTNET.assets.PUSD!.sac,
+      amount: 1_000_000_0n,
+      asOf: 1_791_158_400,
+      docHash: "ab".repeat(32),
+      docUri: "https://example.com/reserves.pdf",
+    };
+    await expect(
+      c.prepareBatchPostReserve([
+        { ...base, reporter: "GBIE3ANCRVCBWETUZXWYKRMP27LQVJHX757XXAQUT3LYHVTNFPPPXEY4" },
+        { ...base, reporter: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" },
+      ]),
+    ).rejects.toThrow("same reporter");
   });
 });
 

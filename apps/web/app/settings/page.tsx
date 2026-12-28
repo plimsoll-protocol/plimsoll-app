@@ -5,8 +5,11 @@ import { FormEvent, useEffect, useState } from "react";
 import { IndexerError } from "@plimsoll/sdk";
 import type { IndexerWebhook } from "@plimsoll/sdk";
 import { indexer, loadAssets, type AssetView } from "@/lib/data";
+import { PreferencesSync } from "@/components/PreferencesSync";
 import { RefreshControls } from "@/components/RefreshControls";
 import { CsvExportButton } from "@/components/CsvExportButton";
+import { CHART_PALETTE_OPTIONS, type ChartPalette } from "@/lib/chart-palette";
+import { useChartPaletteSetting } from "@/lib/use-chart-palette";
 import { useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { buttonLabel, noticeFor, runWebhookTest, type WebhookTestState } from "@/lib/webhook-test";
 
@@ -80,6 +83,7 @@ export default function SettingsPage() {
   // Where each webhook's "Send test payload" stands, keyed by webhook id.
   const [tests, setTests] = useState<Record<string, WebhookTestState>>({});
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
+  const [chartPalette, setChartPalette] = useChartPaletteSetting();
 
   const indexerAvailable = indexer !== null;
 
@@ -338,6 +342,41 @@ export default function SettingsPage() {
         Off disables automatic refresh entirely; the Refresh button on each page still fetches on
         demand.
       </p>
+
+      <h2>Chart colour palette</h2>
+      <p className="sub" style={{ maxWidth: 640 }}>
+        Choose the colours used by the coverage history, comparison and reporter charts. The choice
+        is stored in your browser and applies to every chart on the site.
+      </p>
+      <fieldset className="chart-palette-options mt">
+        <legend className="sr-only">Chart colour palette</legend>
+        {CHART_PALETTE_OPTIONS.map((option) => (
+          <label key={option.value} className="chart-palette-option">
+            <input
+              type="radio"
+              name="chart-palette"
+              value={option.value}
+              checked={chartPalette === option.value}
+              onChange={() => setChartPalette(option.value as ChartPalette)}
+            />
+            <span className="chart-palette-text">
+              <span className="chart-palette-label">{option.label}</span>
+              <span className="sub">{option.description}</span>
+            </span>
+            <span className="chart-palette-swatches" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <span
+                  key={n}
+                  className="chart-palette-swatch"
+                  style={{ background: `var(--series-${n})` }}
+                />
+              ))}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <PreferencesSync />
 
       <p className="sub" style={{ marginTop: 24 }}>
         <Link href="/">Back to assets</Link>

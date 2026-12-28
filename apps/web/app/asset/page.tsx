@@ -8,6 +8,7 @@ import {
   Tier,
   ago,
   checkStellarToml,
+  DEFAULT_MAX_AGE_SECONDS,
   fetchHomeDomain,
   bpsToPercent,
   formatUnits,
@@ -22,6 +23,8 @@ import {
   type TomlCheck,
 } from "@plimsoll/sdk";
 import { Breadcrumb } from "@/components/Breadcrumb";
+import { JsonLd } from "@/components/JsonLd";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import {
   CopyButton,
   DisputeConfirmModal,
@@ -42,9 +45,12 @@ import {
   type DisputedReportDetails,
   type HashVerificationState,
 } from "@/components/ui";
+import { CoverageHeatmap } from "@/components/CoverageHeatmap";
 import { LiveUpdates } from "@/components/LiveUpdates";
+import { StickyAssetSummary } from "@/components/StickyAssetSummary";
 import { CsvExportButton } from "@/components/CsvExportButton";
 import { assetFromSearch } from "@/lib/asset-query";
+import { buildHeatmap, type HeatmapReport } from "@/lib/heatmap";
 import { AssetTitleManager, formatAssetTitle } from "@/lib/asset-title";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { connectWallet, signXdr } from "@/lib/wallet";
@@ -64,16 +70,21 @@ import {
   type Origin,
   type ReportView,
 } from "@/lib/data";
+import { coverageJsonLd } from "@/lib/jsonld";
 import { useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { RefreshControls } from "@/components/RefreshControls";
 import { HistoryChart, type HistoryPoint } from "@/components/HistoryChart";
 import {
-  addWatch,
+  THRESHOLD_PRESETS_BPS,
   coverageDroppedBelow,
   isWatching,
   notifyIfUnder,
+  parseThresholdPct,
   removeWatch,
   requestNotificationPermission,
+  setWatchThreshold,
+  thresholdPctLabel,
+  watchThreshold,
 } from "@/lib/watchlist";
 import { useAutoRefresh } from "@/lib/refresh";
 import {
@@ -139,6 +150,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
   const [roles, setRoles] = useState<ReadonlyMap<string, ReporterRole>>(new Map());
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
   const [history, setHistory] = useState<HistoryPoint[] | null>(null);
+  const [heatmapReports, setHeatmapReports] = useState<HeatmapReport[] | null>(null);
   const [disputeReport, setDisputeReport] = useState<DisputedReportDetails | null>(null);
   const [disputeSubmitting, setDisputeSubmitting] = useState(false);
   const [disputeError, setDisputeError] = useState<string | null>(null);
@@ -178,11 +190,18 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
 
   useEffect(() => {
     if (!sac || !indexer) return;
-    Promise.all([indexer.reportHistory(sac, 60), indexer.supplyHistory(sac, 1)])
+    Promise.all([indexer.reportHistory(sac, 500), indexer.supplyHistory(sac, 1)])
       .then(([reports, supplies]) => {
+        setHeatmapReports(
+          reports.map((r) => ({
+            asOf: Math.floor(new Date(r.as_of).getTime() / 1000),
+            amount: BigInt(r.amount),
+          })),
+        );
         const latestSupply = BigInt(supplies[0]?.amount ?? "0");
         if (latestSupply === 0n || reports.length === 0) return;
         const pts: HistoryPoint[] = reports
+          .slice(-60)
           .map((r) => {
             const t = Math.floor(new Date(r.posted_at).getTime() / 1000);
             const reserves = BigInt(r.amount);
@@ -272,7 +291,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
           const report = reportFromEvent(ev);
           if (report) setAsset((prev) => (prev ? withReport(prev, report) : prev));
           // Coverage and supply figures move with the report: read them again.
-          refresh();
+          void refresh();
         })
       : null;
     const poll = window.setInterval(refresh, PENDING_POLL_MS);
@@ -352,6 +371,8 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
 
   return (
     <>
+      <PullToRefresh onRefresh={refresh} />
+      <JsonLd id="asset-coverage-jsonld" data={coverageJsonLd(asset, { now })} />
       <Breadcrumb
         items={[
           { label: "Home", href: "/" },
@@ -366,6 +387,8 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
       ) : null}
       <p className="sub">
         <Link href={`/asset/history/?sac=${asset.sac}`}>History</Link>
+        {" · "}
+        <Link href={`/asset/certificate/?sac=${encodeURIComponent(asset.sac)}`}>Certificate</Link>
       </p>
       <LiveUpdates sac={asset.sac} onRefresh={refresh} />
       <WatchButton sac={asset.sac} code={asset.code} bps={c?.bps} status={status} />
@@ -423,6 +446,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
         </div>
       </div>
 
+      <StickyAssetSummary code={asset.code} bps={c?.bps} status={status} tier={c?.tier} />
       <TabNav tabs={tabNames} active={activeTab} onTabChange={setTab} />
 
       <section className="card mt" aria-labelledby="coverage-h">
@@ -475,6 +499,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
           value={c ? new Date(c.reportAsOf * 1000).toISOString().slice(0, 10) : "—"}
           sub={c ? ago(now - c.reportAsOf) : undefined}
         />
+        <CadenceIndicator reportAsOf={c?.reportAsOf ?? null} now={now} />
         <Stat
           label="Asset contract"
           value={
@@ -600,6 +625,8 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
         </table>
       </div>
 
+      <DiversityGauge reports={asset.reports} names={names} />
+
       <TierLegend />
 
       {disputeNotice ? (
@@ -640,6 +667,22 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
           <HistoryChart points={history} />
         </section>
       ) : null}
+      {heatmapReports !== null ? (
+        <section className="mt" aria-labelledby="heatmap-h">
+          <h2 id="heatmap-h">Coverage calendar</h2>
+          <p className="sub">
+            Daily coverage over the last 52 weeks (UTC). The colour shows the coverage level for
+            each day.
+          </p>
+          {heatmapReports.length > 0 ? (
+            <CoverageHeatmap days={buildHeatmap(heatmapReports, asset.supply?.amount, now)} />
+          ) : (
+            <p className="notice notice-info">
+              No reserve reports yet, so there is no coverage calendar to show.
+            </p>
+          )}
+        </section>
+      ) : null}
 
       <h2>What the issuer publishes</h2>
       <IssuerToml asset={asset} />
@@ -648,6 +691,83 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
         <EmbedBadge sac={asset.sac} />
       </div>
     </>
+  );
+}
+
+/** #256 — when the next reserve report is due, against the freshness window. */
+function CadenceIndicator({ reportAsOf, now }: { reportAsOf: number | null; now: number }) {
+  if (reportAsOf === null) {
+    return <Stat label="Next report due" value="—" sub="no report posted yet" />;
+  }
+  const dueAt = reportAsOf + DEFAULT_MAX_AGE_SECONDS;
+  const secsUntil = dueAt - now;
+  const absDays = Math.abs(secsUntil) / 86_400;
+  if (secsUntil >= 0) {
+    const label = absDays < 1 ? `in ${Math.ceil(absDays * 24)} h` : `in ${absDays.toFixed(1)} d`;
+    return <Stat label="Next report due" value={label} sub="based on 7-day freshness window" />;
+  }
+  return (
+    <Stat
+      label="Next report due"
+      value={<span style={{ color: "var(--color-under)" }}>Overdue</span>}
+      sub={`${absDays.toFixed(1)} d past the 7-day window`}
+    />
+  );
+}
+
+/** #255 — shows reporter concentration across the active reserve report tiers. */
+function DiversityGauge({
+  reports,
+  names,
+}: {
+  reports: AssetView["reports"];
+  names: ReadonlyMap<string, string>;
+}) {
+  const active = (Object.values(reports) as Array<ReportView | undefined>).filter(
+    (r): r is ReportView => r !== undefined,
+  );
+  if (active.length === 0) return null;
+
+  const distinct = new Set(active.map((r) => r.reporter));
+  const tierCount = active.length;
+  const reporterCount = distinct.size;
+  const pct = Math.round((reporterCount / 3) * 100);
+
+  return (
+    <section className="card mt" aria-labelledby="diversity-h">
+      <h2 id="diversity-h" style={{ fontSize: "1rem", marginBottom: "0.5rem" }}>
+        Reporter diversity
+      </h2>
+      <p className="sub" style={{ marginBottom: "0.75rem" }}>
+        {reporterCount === 1
+          ? "One reporter covers all tiers — concentrated."
+          : `${reporterCount} distinct reporters across ${tierCount} tier${tierCount === 1 ? "" : "s"}.`}
+      </p>
+      <div
+        className="gauge"
+        role="meter"
+        aria-label="Reporter diversity (distinct reporters out of 3 possible)"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        style={{ marginBottom: "0.5rem" }}
+      >
+        <div
+          className={`gauge-fill ${reporterCount >= 3 ? "covered" : reporterCount === 2 ? "under" : "stale"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: "0.875rem" }}>
+        {[...distinct].map((address) => (
+          <li key={address} style={{ marginBottom: "0.25rem" }}>
+            <span className="mono">{shortAddress(address, 6)}</span>
+            {names.get(address) ? (
+              <span style={{ marginLeft: "0.4em", opacity: 0.7 }}>{names.get(address)}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -1343,6 +1463,11 @@ function WatchButton({ sac, code, bps, status }: WatchButtonProps) {
     if (typeof window === "undefined") return false;
     return isWatching(sac);
   });
+  const [thresholdBps, setThresholdBps] = useState<number>(() =>
+    typeof window === "undefined" ? 10_000 : (watchThreshold(sac) ?? 10_000),
+  );
+  const [customPct, setCustomPct] = useState("");
+  const [thresholdError, setThresholdError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const previousStatus = useRef<WatchButtonProps["status"] | undefined>(undefined);
 
@@ -1353,47 +1478,105 @@ function WatchButton({ sac, code, bps, status }: WatchButtonProps) {
     previousStatus.current = status;
   }, [watching, sac, code, bps, status]);
 
+  const applyThreshold = useCallback(
+    async (nextBps: number) => {
+      const granted = await requestNotificationPermission();
+      setWatchThreshold(sac, code, nextBps);
+      setThresholdBps(nextBps);
+      setWatching(true);
+      setThresholdError(null);
+      setNotice(
+        granted
+          ? `Added to your browser watchlist. You will be notified when coverage falls below ${thresholdPctLabel(nextBps)}.`
+          : "Added to your browser watchlist, but browser notifications are unavailable or blocked.",
+      );
+      if (granted && bps != null) notifyIfUnder(sac, code, bps, status);
+    },
+    [sac, code, bps, status],
+  );
+
   const toggle = useCallback(async () => {
     if (watching) {
       removeWatch(sac);
       setWatching(false);
       setNotice("Removed from your browser watchlist.");
     } else {
-      const granted = await requestNotificationPermission();
-      addWatch({ sac, code, thresholdBps: 10_000 });
-      setWatching(true);
-      setNotice(
-        granted
-          ? "Added to your browser watchlist. You will be notified when coverage falls below 100%."
-          : "Added to your browser watchlist, but browser notifications are unavailable or blocked.",
-      );
-      if (granted && bps != null) {
-        notifyIfUnder(sac, code, bps, status);
-      }
+      await applyThreshold(thresholdBps);
     }
-  }, [watching, sac, code, bps, status]);
+  }, [watching, sac, applyThreshold, thresholdBps]);
 
   return (
-    <>
+    <div style={{ marginBottom: 8 }}>
       <button
         type="button"
         className="secondary"
         onClick={() => void toggle()}
         aria-pressed={watching}
-        style={{ marginBottom: 8 }}
         title={
           watching
             ? "Remove from watchlist"
-            : "Watch this asset — get a browser notification when coverage drops below 100%"
+            : `Watch this asset — alert below ${thresholdPctLabel(thresholdBps)} coverage`
         }
       >
-        {watching ? "★ Watching" : "☆ Watch"}
+        {watching ? `★ Watching · alert below ${thresholdPctLabel(thresholdBps)}` : "☆ Watch"}
       </button>
+      <div
+        role="group"
+        aria-label={`Personal coverage alert threshold for ${code}`}
+        className="row"
+        style={{ marginTop: 8 }}
+      >
+        <span className="sub">Alert below:</span>
+        {THRESHOLD_PRESETS_BPS.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            className="secondary"
+            aria-pressed={watching && thresholdBps === preset}
+            onClick={() => void applyThreshold(preset)}
+          >
+            {thresholdPctLabel(preset)}
+          </button>
+        ))}
+        <label>
+          <span className="sr-only">Custom threshold percent for {code}</span>
+          <input
+            inputMode="decimal"
+            value={customPct}
+            onChange={(e) => setCustomPct(e.target.value)}
+            placeholder="97.5%"
+            style={{ width: 90 }}
+            aria-invalid={thresholdError !== null}
+          />
+        </label>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            try {
+              void applyThreshold(parseThresholdPct(customPct));
+            } catch (e) {
+              setThresholdError(e instanceof Error ? e.message : String(e));
+            }
+          }}
+        >
+          Set threshold
+        </button>
+      </div>
+      {thresholdError ? (
+        <p className="field-error" role="alert">
+          {thresholdError}
+        </p>
+      ) : null}
+      <p className="sub">
+        Personal threshold stored in this browser ({thresholdBps.toLocaleString()} bps). Alerts fire
+        while this site is open and notification permission is granted.
+      </p>
       {notice ? (
         <p className="sub" role="status" aria-live="polite">
           {notice}
         </p>
       ) : null}
-    </>
+    </div>
   );
 }

@@ -40,8 +40,60 @@ export interface CoverageChangedEvent {
   tier: "transcribed" | "issuer_signed" | "auditor_signed" | null;
 }
 
+/** An asset was registered (listed) on the coverage ledger. */
+export interface AssetListedEvent {
+  kind: "asset_listed";
+  sac: string;
+  code: string;
+  issuer: string;
+  ledger: number;
+  tx_hash: string;
+  listed_at: string;
+}
+
+/** An asset was removed (delisted) from the coverage ledger. */
+export interface AssetDelistedEvent {
+  kind: "asset_delisted";
+  sac: string;
+  ledger: number;
+  tx_hash: string;
+  delisted_at: string;
+}
+
+/**
+ * An alias was added for an asset — a secondary (code, issuer) pair that
+ * resolves to the same SAC.
+ */
+export interface AssetAliasedEvent {
+  kind: "asset_aliased";
+  sac: string;
+  alias_code: string;
+  alias_issuer: string;
+  ledger: number;
+  tx_hash: string;
+  aliased_at: string;
+}
+
+/**
+ * An asset succession was recorded — the SAC migrated to a replacement asset,
+ * carrying its coverage history forward.
+ */
+export interface AssetSuccessionEvent {
+  kind: "asset_succession";
+  predecessor_sac: string;
+  successor_sac: string;
+  ledger: number;
+  tx_hash: string;
+  succeeded_at: string;
+}
+
+/** Union of all lifecycle event variants emitted on the global events stream. */
+export type AssetLifecycleEvent =
+  AssetListedEvent | AssetDelistedEvent | AssetAliasedEvent | AssetSuccessionEvent;
+
 /** Union of all event variants the SSE stream can deliver. */
-export type CoverageEvent = SupplyPostedEvent | ReportPostedEvent | CoverageChangedEvent;
+export type CoverageEvent =
+  SupplyPostedEvent | ReportPostedEvent | CoverageChangedEvent | AssetLifecycleEvent;
 
 /** Callback invoked for each event received from the stream. */
 export type CoverageEventCallback = (event: CoverageEvent) => void;
@@ -216,5 +268,13 @@ export function subscribeCoverageEvents(
 function isCoverageEvent(v: unknown): v is CoverageEvent {
   if (typeof v !== "object" || v === null) return false;
   const kind = (v as Record<string, unknown>)["kind"];
-  return kind === "supply_posted" || kind === "report_posted" || kind === "coverage_changed";
+  return (
+    kind === "supply_posted" ||
+    kind === "report_posted" ||
+    kind === "coverage_changed" ||
+    kind === "asset_listed" ||
+    kind === "asset_delisted" ||
+    kind === "asset_aliased" ||
+    kind === "asset_succession"
+  );
 }

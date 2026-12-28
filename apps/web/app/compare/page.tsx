@@ -2,9 +2,26 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { bpsToPercent } from "@plimsoll/sdk";
+import { ChartTooltip } from "@/components/ChartTooltip";
 import { Skeleton } from "@/components/ui";
+import {
+  clampTooltipX,
+  formatBpsExact,
+  formatUtcFull,
+  nearestPointIndex,
+  nextKeyboardIndex,
+} from "@/lib/chart-tooltip";
 import { COMPARE_PAGE_PARAM, MAX_COMPARE, parseSelection, seriesColor } from "@/lib/compare";
 import { indexer, loadAsset } from "@/lib/data";
 import { filterByRange, parseDateRange, toHistoryRows, type HistoryRow } from "@/lib/history";
@@ -166,6 +183,7 @@ function CompareDetail() {
           </div>
           <p className="sub">
             Dashed line marks 100% backed. Each line is one asset; colours follow the legend above.
+            Hover or focus a point to read its exact value.
           </p>
         </>
       )}
@@ -178,7 +196,22 @@ interface PlottedPoint {
   bps: number;
 }
 
+interface FlatPoint extends PlottedPoint {
+  code: string;
+}
+
+interface ActivePoint {
+  index: number;
+  x: number;
+  y: number;
+}
+
 function CompareChart({ series, order }: { series: Series[]; order: Series[] }) {
+  const tooltipId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [active, setActive] = useState<ActivePoint | null>(null);
+
   const plotted = series.map((s) => ({
     series: s,
     index: order.findIndex((o) => o.sac === s.sac),
@@ -210,111 +243,198 @@ function CompareChart({ series, order }: { series: Series[]; order: Series[] }) 
   const yTicks: number[] = [];
   for (let v = 0; v <= maxBps; v += step) yTicks.push(v);
 
+  const flat: FlatPoint[] = [];
+  const flatIndices = plotted.map((p) =>
+    p.points.map((pt) => {
+      const index = flat.length;
+      flat.push({ ...pt, code: p.series.code });
+      return index;
+    }),
+  );
+  const xs = flat.map((pt) => cx(pt.timestamp));
+  const activePoint = active ? flat[active.index] : undefined;
+
+  const showPoint = (index: number) => {
+    const point = flat[index];
+    const svg = svgRef.current;
+    const box = containerRef.current;
+    if (!point || !svg || !box) return;
+    const svgRect = svg.getBoundingClientRect();
+    const boxRect = box.getBoundingClientRect();
+    const px = cx(point.timestamp);
+    const py = cy(point.bps);
+    const left =
+      svgRect.width > 0 && svgRect.height > 0
+        ? svgRect.left - boxRect.left + (px / W) * svgRect.width
+        : px;
+    const top =
+      svgRect.width > 0 && svgRect.height > 0
+        ? svgRect.top - boxRect.top + (py / H) * svgRect.height
+        : py;
+    setActive({ index, x: clampTooltipX(left, boxRect.width || W), y: top });
+  };
+
+  const onPointerMove = (event: PointerEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const plotLeft = rect.left + (PAD.left / W) * rect.width;
+    const plotRight = rect.left + ((PAD.left + plotW) / W) * rect.width;
+    if (event.clientX < plotLeft || event.clientX > plotRight) {
+      setActive(null);
+      return;
+    }
+    const x = ((event.clientX - rect.left) / rect.width) * W;
+    const index = nearestPointIndex(xs, x);
+    if (index >= 0) showPoint(index);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<SVGSVGElement>) => {
+    const next = nextKeyboardIndex(event.key, active?.index ?? -1, flat.length);
+    if (next === null) return;
+    event.preventDefault();
+    if (next < 0) {
+      setActive(null);
+      return;
+    }
+    showPoint(next);
+  };
+
+  const chartLabel = `Coverage history compared for ${plotted.map((p) => p.series.code).join(", ")}. Hover the chart or use the left and right arrow keys to read exact values.`;
+
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label={`Coverage history compared for ${plotted.map((p) => p.series.code).join(", ")}`}
-    >
-      {/* Horizontal grid and percentage labels */}
-      {yTicks.map((v) => (
-        <g key={`y-${v}`}>
-          <line
-            x1={PAD.left}
-            y1={cy(v)}
-            x2={W - PAD.right}
-            y2={cy(v)}
-            stroke="var(--line)"
-            strokeWidth="1"
-          />
+    <div className="chart-plot compare-plot" ref={containerRef}>
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        tabIndex={0}
+        aria-label={chartLabel}
+        aria-describedby={activePoint ? tooltipId : undefined}
+        onPointerMove={onPointerMove}
+        onPointerLeave={() => setActive(null)}
+        onFocus={() => {
+          if (!active) showPoint(0);
+        }}
+        onBlur={() => setActive(null)}
+        onKeyDown={onKeyDown}
+      >
+        {/* Horizontal grid and percentage labels */}
+        {yTicks.map((v) => (
+          <g key={`y-${v}`}>
+            <line
+              x1={PAD.left}
+              y1={cy(v)}
+              x2={W - PAD.right}
+              y2={cy(v)}
+              stroke="var(--line)"
+              strokeWidth="1"
+            />
+            <text
+              x={PAD.left - 6}
+              y={cy(v)}
+              textAnchor="end"
+              fontSize="11"
+              fill="var(--ink-3)"
+              dominantBaseline="middle"
+            >
+              {`${v / 100}%`}
+            </text>
+          </g>
+        ))}
+
+        {/* 100% reference line */}
+        <line
+          x1={PAD.left}
+          y1={cy(10_000)}
+          x2={W - PAD.right}
+          y2={cy(10_000)}
+          stroke="var(--ok)"
+          strokeWidth="1"
+          strokeDasharray="4 2"
+          opacity="0.7"
+        />
+
+        {/* Axes */}
+        <line
+          x1={PAD.left}
+          y1={PAD.top}
+          x2={PAD.left}
+          y2={PAD.top + plotH}
+          stroke="var(--line)"
+          strokeWidth="1"
+        />
+        <line
+          x1={PAD.left}
+          y1={PAD.top + plotH}
+          x2={W - PAD.right}
+          y2={PAD.top + plotH}
+          stroke="var(--line)"
+          strokeWidth="1"
+        />
+
+        {/* Date labels */}
+        {xTicks.map((ts, i) => (
           <text
-            x={PAD.left - 6}
-            y={cy(v)}
-            textAnchor="end"
+            key={`x-${i}`}
+            x={cx(ts)}
+            y={PAD.top + plotH + 18}
+            textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"}
             fontSize="11"
             fill="var(--ink-3)"
-            dominantBaseline="middle"
           >
-            {`${v / 100}%`}
+            {new Date(ts * 1000).toISOString().slice(0, 10)}
           </text>
-        </g>
-      ))}
+        ))}
 
-      {/* 100% reference line */}
-      <line
-        x1={PAD.left}
-        y1={cy(10_000)}
-        x2={W - PAD.right}
-        y2={cy(10_000)}
-        stroke="var(--ok)"
-        strokeWidth="1"
-        strokeDasharray="4 2"
-        opacity="0.7"
-      />
-
-      {/* Axes */}
-      <line
-        x1={PAD.left}
-        y1={PAD.top}
-        x2={PAD.left}
-        y2={PAD.top + plotH}
-        stroke="var(--line)"
-        strokeWidth="1"
-      />
-      <line
-        x1={PAD.left}
-        y1={PAD.top + plotH}
-        x2={W - PAD.right}
-        y2={PAD.top + plotH}
-        stroke="var(--line)"
-        strokeWidth="1"
-      />
-
-      {/* Date labels */}
-      {xTicks.map((ts, i) => (
-        <text
-          key={`x-${i}`}
-          x={cx(ts)}
-          y={PAD.top + plotH + 18}
-          textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"}
-          fontSize="11"
-          fill="var(--ink-3)"
+        {/* One line and dot set per asset */}
+        {plotted.map((p, seriesIdx) => {
+          const color = seriesColor(p.index);
+          return (
+            <g key={p.series.sac}>
+              <polyline
+                points={p.points
+                  .map((pt) => `${cx(pt.timestamp).toFixed(1)},${cy(pt.bps).toFixed(1)}`)
+                  .join(" ")}
+                fill="none"
+                stroke={color}
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+              {p.points.map((pt, i) => {
+                const flatIndex = flatIndices[seriesIdx]?.[i] ?? 0;
+                return (
+                  <circle
+                    key={`${p.series.sac}-${i}`}
+                    cx={cx(pt.timestamp)}
+                    cy={cy(pt.bps)}
+                    r={active?.index === flatIndex ? 4.5 : 2.5}
+                    fill={color}
+                  />
+                );
+              })}
+            </g>
+          );
+        })}
+      </svg>
+      {active && activePoint ? (
+        <ChartTooltip
+          id={tooltipId}
+          x={active.x}
+          y={active.y}
+          placement={active.y < 70 ? "below" : "above"}
         >
-          {new Date(ts * 1000).toISOString().slice(0, 10)}
-        </text>
-      ))}
-
-      {/* One line and dot set per asset */}
-      {plotted.map((p) => {
-        const color = seriesColor(p.index);
-        return (
-          <g key={p.series.sac}>
-            <polyline
-              points={p.points
-                .map((pt) => `${cx(pt.timestamp).toFixed(1)},${cy(pt.bps).toFixed(1)}`)
-                .join(" ")}
-              fill="none"
-              stroke={color}
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-            {p.points.map((pt, i) => (
-              <circle
-                key={`${p.series.sac}-${i}`}
-                cx={cx(pt.timestamp)}
-                cy={cy(pt.bps)}
-                r={2.5}
-                fill={color}
-              >
-                <title>
-                  {`${p.series.code} ${new Date(pt.timestamp * 1000).toISOString().slice(0, 10)}: ${bpsToPercent(pt.bps) ?? "no supply"}`}
-                </title>
-              </circle>
-            ))}
-          </g>
-        );
-      })}
-    </svg>
+          <span className="chart-tooltip-title">
+            {activePoint.code} · {formatUtcFull(activePoint.timestamp)}
+          </span>
+          <span className="chart-tooltip-value">{formatBpsExact(activePoint.bps)}</span>
+        </ChartTooltip>
+      ) : null}
+      <span className="sr-only" role="status" aria-live="polite">
+        {active && activePoint
+          ? `${activePoint.code} ${formatUtcFull(activePoint.timestamp)}: ${formatBpsExact(activePoint.bps)}`
+          : ""}
+      </span>
+    </div>
   );
 }
