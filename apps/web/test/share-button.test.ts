@@ -3,7 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ShareButton, shareAnnouncement, shareOrCopy } from "../components/ShareButton";
 
-const data = { title: "PUSD coverage", text: "PUSD reserve coverage", url: "https://plimsoll.example/asset/?sac=C" };
+const data = {
+  title: "PUSD coverage",
+  text: "PUSD reserve coverage",
+  url: "https://plimsoll.example/asset/?sac=C",
+};
 
 describe("shareOrCopy", () => {
   it("uses the native Web Share API when available", async () => {

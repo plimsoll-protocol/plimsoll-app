@@ -1,5 +1,7 @@
 import {
   IndexerClient,
+  IndexerError,
+  Role,
   Tier,
   tierFromName,
   type IndexerAsset,
@@ -106,7 +108,14 @@ const indexerClient = config.indexerUrl
   : null;
 export const indexer = indexerClient ? trackSdkCalls(indexerClient, "indexer") : null;
 
-exposePlimsollDebug({ contracts, indexer }, config);
+// The contract client is imported on first use, so the debug handle is
+// attached once it resolves rather than at module load. exposePlimsollDebug
+// is a no-op outside development, so this never costs a production bundle.
+if (process.env.NODE_ENV === "development") {
+  void getContracts().then((contracts) => {
+    exposePlimsollDebug({ contracts, indexer }, config);
+  });
+}
 
 const secs = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
 
@@ -427,7 +436,7 @@ export async function loadReporterRoles(
     await Promise.all(
       stillMissing.map(async (a) => {
         try {
-          const info = await contracts.getReporter(a);
+          const info = await (await getContracts()).getReporter(a);
           roleCache.set(a, roleFromEnum(info?.role));
           if (info?.name) nameCache.set(a, info.name);
         } catch (err) {

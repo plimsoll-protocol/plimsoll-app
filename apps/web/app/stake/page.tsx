@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatUnits, type IndexerStakeLock, type ReporterInfo } from "@plimsoll/sdk";
 import { config, explorer } from "@/lib/config";
-import { contracts, indexer } from "@/lib/data";
+import { getContracts, indexer } from "@/lib/data";
 import {
   formatStakeXlm,
   parseStakeXlm,
@@ -31,6 +31,7 @@ export default function StakePage() {
   const load = async (addr: string) => {
     const invalid = validateReporterAddress(addr);
     if (invalid) throw new Error(invalid);
+    const contracts = await getContracts();
     const [reporter, stake, admin, lock] = await Promise.all([
       contracts.getReporter(addr.trim()),
       contracts.stakeOf(addr.trim()),
@@ -70,6 +71,7 @@ export default function StakePage() {
             `Stake changes are registry-admin only. Connected wallet is not the admin (${view.admin}).`,
           );
         }
+        const contracts = await getContracts();
         const xdr =
           kind === "deposit"
             ? await contracts.prepareTopUpStake(source, address.trim(), stroops)

@@ -80,7 +80,10 @@ describe("Sidebar", () => {
 
   it("lists every primary route and the docs link", () => {
     for (const item of NAV_ITEMS) {
-      expect(html).toContain(`href="${item.href}"`);
+      // next/link normalises the href it renders, so the trailing slash that
+      // NAV_ITEMS carries for `trailingSlash: true` is not in the markup.
+      const rendered = item.href === "/" ? "/" : item.href.replace(/\/$/, "");
+      expect(html).toContain(`href="${rendered}"`);
       expect(html).toContain(`<span class="sidebar-label">${item.label}</span>`);
     }
     expect(html).toContain(`href="${DOCS_URL}"`);

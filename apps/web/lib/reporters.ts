@@ -24,65 +24,57 @@ export interface ReporterGroup {
   reporters: IndexerReporter[];
 }
 
-/** How the reporter tables are ordered. */
-export type SortKey = "name" | "reputation";
+/** Sort direction for in-table column sorts (reputation, name). */
 export type SortDirection = "asc" | "desc";
 
-export interface Sort {
-  key: SortKey;
-  direction: SortDirection;
-}
-
-/** Default when reputation sorting is chosen: best reputation first. */
+/** What the Reputation column header tells a reader it is. */
 export const REPUTATION_TOOLTIP =
-  "On-chain reputation score from the reporter registry. Higher means the reporter's past reports have held up; a dash means the registry has not recorded a score for this address.";
+  "Reputation score published in the reporter registry. Higher means a stronger track record; a dash means no score is available for that reporter.";
 
 /**
- * The registry score as a finite number, or null when the indexer sent
- * nothing usable (a missing column, null or a non-numeric string), so the page
- * can show a dash and keep the row out of the ranked order.
+ * A usable reputation score, or null when the indexer omitted one or sent
+ * something that is not a finite number. A missing score is unknown, not zero.
  */
 export function reputationOf(reporter: IndexerReporter): number | null {
-  // Treat the field as unknown: the indexer is JSON, and a null, a string or
-  // a missing column should all read as "no score" rather than a rank.
-  const value: unknown = reporter.reputation;
-  if (value === undefined || value === null || value === "") return null;
-  const n = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(n) ? n : null;
+  const value = reporter.reputation;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function byName(a: IndexerReporter, b: IndexerReporter): number {
-  return (
-    a.name.toLowerCase().localeCompare(b.name.toLowerCase()) ||
-    a.address.localeCompare(b.address)
-  );
+/** The score as shown in the table, or an em dash when it is unavailable. */
+export function reputationText(reporter: IndexerReporter): string {
+  const value = reputationOf(reporter);
+  return value === null ? "—" : String(value);
 }
 
 /**
- * Order one role's reporters. Name sorting is the registry's usual A–Z (or
- * Z–A). Reputation sorting ranks scored reporters first, best first when
- * descending, and always keeps unscored reporters last so a missing score never
- * reads as a bad one. Ties fall back to name, then address.
+ * Order a role's reporters by name or reputation. Reporters with no reputation
+ * score are always last in either direction (unknown is not the same as low).
+ * Ties fall back to name, then address, so a table does not reshuffle between
+ * identical loads.
  */
 export function sortReporters(
   list: readonly IndexerReporter[],
-  sort: Sort,
+  sort: "name" | "reputation",
+  direction: SortDirection,
 ): IndexerReporter[] {
-  const out = [...list];
-  if (sort.key === "name") {
-    out.sort((a, b) => (sort.direction === "asc" ? byName(a, b) : byName(b, a)));
-    return out;
-  }
-  out.sort((a, b) => {
-    const ra = reputationOf(a);
-    const rb = reputationOf(b);
-    if (ra === null && rb === null) return byName(a, b);
-    if (ra === null) return 1;
-    if (rb === null) return -1;
-    if (ra !== rb) return sort.direction === "asc" ? ra - rb : rb - ra;
+  const byName = (a: IndexerReporter, b: IndexerReporter) =>
+    a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.address.localeCompare(b.address);
+  const sign = direction === "asc" ? 1 : -1;
+
+  return [...list].sort((a, b) => {
+    if (sort === "reputation") {
+      const scoreA = reputationOf(a);
+      const scoreB = reputationOf(b);
+      if (scoreA !== scoreB) {
+        if (scoreA === null) return 1;
+        if (scoreB === null) return -1;
+        return (scoreA - scoreB) * sign;
+      }
+    } else {
+      return byName(a, b) * sign;
+    }
     return byName(a, b);
   });
-  return out;
 }
 
 export function isReporterRole(value: string): value is ReporterRole {
@@ -106,10 +98,7 @@ export const isVerifiedReporter = isAuditedReporter;
  * does not reshuffle between loads. A role this build does not know (a newer
  * indexer) is skipped rather than shown without a heading.
  */
-export function groupReporters(
-  list: readonly IndexerReporter[],
-  sort: Sort = { key: "name", direction: "asc" },
-): ReporterGroup[] {
+export function groupReporters(list: readonly IndexerReporter[]): ReporterGroup[] {
   const groups: ReporterGroup[] = REPORTER_ROLES.map((role) => ({
     role,
     heading: ROLE_HEADINGS[role],
@@ -120,7 +109,6 @@ export function groupReporters(
     if (!isReporterRole(reporter.role)) continue;
     groups.find((g) => g.role === reporter.role)?.reporters.push(reporter);
   }
-  for (const group of groups) group.reporters = sortReporters(group.reporters, sort);
   return groups;
 }
 

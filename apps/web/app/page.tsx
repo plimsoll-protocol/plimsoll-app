@@ -8,6 +8,10 @@ import type { SparklinePoint } from "@/components/CoverageSparkline";
 import { VirtualizedAssetGrid } from "@/components/VirtualizedAssetGrid";
 import { CoverageLegend, Skeleton, TierLegend, nowSecs } from "@/components/ui";
 import { RefreshControls } from "@/components/RefreshControls";
+import { PullToRefresh } from "@/components/PullToRefresh";
+import { JsonLd } from "@/components/JsonLd";
+import { assetListJsonLd } from "@/lib/jsonld";
+import { readAssetSnapshot, saveAssetSnapshot } from "@/lib/asset-cache";
 import {
   MAX_COMPARE,
   COMPARE_PARAM,

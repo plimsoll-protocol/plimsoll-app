@@ -1,43 +1,343 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
-import { useEffect, useRef, useState } from "react";
-import { useEffect, useMemo, useState } from "react";
-import {
-  REPUTATION_TOOLTIP,
-  groupReporters,
-  reputationOf,
-  updatedAt,
-  type Sort,
-  type SortKey,
-} from "@/lib/reporters";
-=======
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ago, shortAddress, type IndexerReporter } from "@plimsoll/sdk";
+import { Breadcrumb } from "@/components/Breadcrumb";
+import { CsvExportButton } from "@/components/CsvExportButton";
+import { CopyButton, ReporterVerificationBadge, Skeleton, nowSecs } from "@/components/ui";
+import { EXTERNAL_REL, config, explorer } from "@/lib/config";
+import { indexer, loadReporters } from "@/lib/data";
+import { reporterHref } from "@/lib/reporter-profile";
 import {
   DEFAULT_REPORTER_FILTER,
   REPORTER_SORTS,
   SORT_LABELS,
+  REPUTATION_TOOLTIP,
   activeFilterCount,
-  defaultFilterPanelOpen,
   filterReporters,
   groupReporters,
   parseReporterSort,
   readFilterPanelOpen,
+  reputationOf,
+  reputationText,
   updatedAt,
   writeFilterPanelOpen,
+  defaultFilterPanelOpen,
   type ReporterFilter,
+  type ReporterGroup,
+  type SortDirection,
 } from "@/lib/reporters";
-=======
+import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
+import { touchPreferences } from "@/lib/preference-events";
+import { RefreshControls } from "@/components/RefreshControls";
+import { useVirtualWindow } from "@/components/virtualization";
+
+type InTableSort = "name" | "stake" | "reports" | "disputes" | "reputation" | "updated";
+
+function formatStake(stroops: string | undefined): string {
+  if (stroops === undefined) return "—";
+  const n = Number(BigInt(stroops)) / 1e7;
+  return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })} XLM`;
+}
+
+function reporterName(r: IndexerReporter): string {
+  return r.name || shortAddress(r.address, 6);
+}
+
+function SortTh({
+  col,
+  label,
+  current,
+  dir,
+  tooltip,
+  onSort,
+}: {
+  col: InTableSort;
+  label: string;
+  current: InTableSort;
+  dir: SortDirection;
+  tooltip?: string;
+  onSort: (k: InTableSort) => void;
+}) {
+  const active = col === current;
+  const arrow = active ? (dir === "asc" ? " ↑" : " ↓") : "";
+  return (
+    <th
+      scope="col"
+      title={tooltip}
+      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button type="button" className="sort-btn" onClick={() => onSort(col)}>
+        {label}
+        {arrow}
+      </button>
+    </th>
+  );
+}
+
+function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
+  const [sortKey, setSortKey] = useState<InTableSort>("name");
+  const [sortDir, setSortDir] = useState<SortDirection>("asc");
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    reporter: IndexerReporter;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setContextMenu(null);
+    };
+    const onClick = () => setContextMenu(null);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [contextMenu]);
+
+  const hasExtended = group.reporters.some(
+    (r) =>
+      r.stake !== undefined ||
+      r.reports !== undefined ||
+      r.disputes !== undefined ||
+      r.reputation !== undefined,
+  );
+
+  const handleSort = (key: InTableSort) => {
+    if (key === sortKey) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir(key === "updated" ? "desc" : "asc");
+    }
+  };
+
+  const rows = [...group.reporters].sort((a, b) => {
+    const sign = sortDir === "asc" ? 1 : -1;
+    if (sortKey === "stake") {
+      return Number(BigInt(a.stake ?? "0") - BigInt(b.stake ?? "0")) * sign;
+    }
+    if (sortKey === "reports") return ((a.reports ?? 0) - (b.reports ?? 0)) * sign;
+    if (sortKey === "disputes") return ((a.disputes ?? 0) - (b.disputes ?? 0)) * sign;
+    if (sortKey === "reputation") {
+      const ra = reputationOf(a);
+      const rb = reputationOf(b);
+      if (ra !== rb) {
+        if (ra === null) return 1;
+        if (rb === null) return -1;
+        return (ra - rb) * sign;
+      }
+    }
+    if (sortKey === "updated") {
+      const at = (r: IndexerReporter) => updatedAt(r.updated_at)?.epoch ?? 0;
+      return (at(a) - at(b)) * sign;
+    }
+    return (
+      a.name.toLowerCase().localeCompare(b.name.toLowerCase()) * sign ||
+      a.address.localeCompare(b.address) * sign
+    );
+  });
+  const {
+    ref: virtualRef,
+    range: virtualRange,
+    onScroll: virtualOnScroll,
+    onFocusCapture: virtualOnFocusCapture,
+    onBlurCapture: virtualOnBlurCapture,
+  } = useVirtualWindow(rows.length, 56);
+  const windowed = rows.length > 80;
+  const first = windowed ? virtualRange.start : 0;
+  const last = windowed ? virtualRange.end : rows.length;
+  const visibleRows = rows.slice(first, last);
+  const columns = hasExtended ? 7 : 3;
+
+  return (
+    <div
+      ref={virtualRef}
+      className={`table-wrap${windowed ? " virtualized-scroll virtualized-table" : ""}`}
+      onScroll={windowed ? virtualOnScroll : undefined}
+      onFocusCapture={
+        windowed
+          ? (event) => {
+              if (event.target instanceof Element && event.target.closest("tbody")) {
+                virtualOnFocusCapture();
+              }
+            }
+          : undefined
+      }
+      onBlurCapture={windowed ? virtualOnBlurCapture : undefined}
+    >
+      <table aria-rowcount={windowed ? rows.length + 1 : undefined}>
+        <caption className="sr-only">
+          Registered {group.heading.toLowerCase()}, with their Stellar account and the last update
+          to their entry
+          {windowed
+            ? `. Showing rows ${first + 1}–${last} of ${rows.length}; keyboard focus exposes all rows.`
+            : "."}
+        </caption>
+        <thead>
+          <tr>
+            <SortTh col="name" label="Name" current={sortKey} dir={sortDir} onSort={handleSort} />
+            <th scope="col">Address</th>
+            {hasExtended ? (
+              <>
+                <SortTh
+                  col="stake"
+                  label="Stake"
+                  current={sortKey}
+                  dir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortTh
+                  col="reports"
+                  label="Reports"
+                  current={sortKey}
+                  dir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortTh
+                  col="disputes"
+                  label="Disputes"
+                  current={sortKey}
+                  dir={sortDir}
+                  onSort={handleSort}
+                />
+                <SortTh
+                  col="reputation"
+                  label="Reputation"
+                  tooltip={REPUTATION_TOOLTIP}
+                  current={sortKey}
+                  dir={sortDir}
+                  onSort={handleSort}
+                />
+              </>
+            ) : null}
+            <SortTh
+              col="updated"
+              label="Last update"
+              current={sortKey}
+              dir={sortDir}
+              onSort={handleSort}
+            />
+          </tr>
+        </thead>
+        <tbody>
+          {windowed && virtualRange.top > 0 ? (
+            <tr aria-hidden="true">
+              <td colSpan={columns} style={{ height: virtualRange.top, padding: 0, border: 0 }} />
+            </tr>
+          ) : null}
+          {visibleRows.map((reporter, index) => {
+            const at = updatedAt(reporter.updated_at);
+            return (
+              <tr
+                key={reporter.address}
+                aria-rowindex={windowed ? first + index + 2 : undefined}
+                className={windowed ? "virtualized-reporter-row" : undefined}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setContextMenu({ x: event.clientX, y: event.clientY, reporter });
+                }}
+              >
+                <td>
+                  <Link href={reporterHref(reporter.address)}>
+                    {reporter.name || shortAddress(reporter.address, 6)}
+                  </Link>{" "}
+                  <ReporterVerificationBadge role={reporter.role} />
+                </td>
+                <td>
+                  <a
+                    className="mono"
+                    href={explorer.account(reporter.address)}
+                    target="_blank"
+                    rel={EXTERNAL_REL}
+                    title={reporter.address}
+                  >
+                    {shortAddress(reporter.address, 8)}
+                  </a>{" "}
+                  <CopyButton value={reporter.address} label="reporter address" variant="icon" />
+                </td>
+                {hasExtended ? (
+                  <>
+                    <td className="num">{formatStake(reporter.stake)}</td>
+                    <td className="num">
+                      {reporter.reports !== undefined ? reporter.reports.toLocaleString() : "—"}
+                    </td>
+                    <td className="num">
+                      {reporter.disputes !== undefined ? reporter.disputes.toLocaleString() : "—"}
+                    </td>
+                    <td className="num" title={REPUTATION_TOOLTIP}>
+                      {reputationText(reporter)}
+                    </td>
+                  </>
+                ) : null}
+                <td className="num">
+                  {at ? (
+                    <time dateTime={at.iso} title={new Date(at.epoch * 1000).toUTCString()}>
+                      {ago(now - at.epoch)}
+                    </time>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+          {windowed && virtualRange.bottom > 0 ? (
+            <tr aria-hidden="true">
+              <td
+                colSpan={columns}
+                style={{ height: virtualRange.bottom, padding: 0, border: 0 }}
+              />
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
+      {contextMenu ? (
+        <div
+          role="menu"
+          aria-label="Reporter actions"
+          className="context-menu"
+          style={{ position: "fixed", top: contextMenu.y, left: contextMenu.x, zIndex: 1000 }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              window.location.assign(reporterHref(contextMenu.reporter.address));
+              setContextMenu(null);
+            }}
+          >
+            View reporter
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              void navigator.clipboard?.writeText(contextMenu.reporter.address);
+              setContextMenu(null);
+            }}
+          >
+            Copy address
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export default function ReportersPage() {
   const [reporters, setReporters] = useState<IndexerReporter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(nowSecs());
-  const [sort, setSort] = useState<Sort>({ key: "name", direction: "asc" });
   const [filter, setFilter] = useState<ReporterFilter>(DEFAULT_REPORTER_FILTER);
   const [panelOpen, setPanelOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
-
   const noIndexer = indexer === null;
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
   const cancelRef = useRef<(() => void) | null>(null);
@@ -60,26 +360,8 @@ export default function ReportersPage() {
       });
   }, []);
 
-  const groups = reporters
-    ? groupReporters(reporters, sort).filter((g) => g.reporters.length > 0)
-    : [];
+  const { refresh } = useAutoRefresh(fetch, intervalValue);
 
-  const changeKey = (key: SortKey) =>
-    // Reputation is most useful best-first; names stay A–Z. The direction
-    // button can reverse either afterwards.
-    setSort({ key, direction: key === "reputation" ? "desc" : "asc" });
-
-  const ariaSort = (key: SortKey) =>
-    sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none";
-  const groups = useMemo(() => {
-    if (!reporters) return [];
-    return groupReporters(reporters)
-      .map((group) => ({ ...group, reporters: sortReporters(group.reporters, sort, direction) }))
-      .filter((group) => group.reporters.length > 0);
-  }, [reporters, sort, direction]);
-
-  const ariaSort = (column: ReporterSort) =>
-    sort === column ? (direction === "asc" ? "ascending" : "descending") : "none";
   useEffect(() => {
     const stored = readFilterPanelOpen(typeof window === "undefined" ? null : window.localStorage);
     const desktop =
@@ -155,26 +437,6 @@ export default function ReportersPage() {
         </p>
       ) : null}
 
-      {groups.length > 0 ? (
-        <div className="row mt" style={{ alignItems: "flex-end", gap: 12 }}>
-          <label style={{ maxWidth: 220, margin: 0 }}>
-            Sort by
-            <select value={sort.key} onChange={(e) => changeKey(e.target.value as SortKey)}>
-              <option value="name">Name</option>
-              <option value="reputation">Reputation</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() =>
-              setSort((s) => ({ ...s, direction: s.direction === "asc" ? "desc" : "asc" }))
-            }
-            aria-label={`Sort direction: ${sort.direction === "asc" ? "ascending" : "descending"}. Activate to reverse.`}
-          >
-            {sort.direction === "asc" ? "Ascending ↑" : "Descending ↓"}
-          </button>
-        </div>
       {reporters && reporters.length > 0 ? (
         <section className="card mt" aria-labelledby="reporter-filters-heading">
           <div className="spread">
@@ -257,77 +519,42 @@ export default function ReportersPage() {
         </div>
       ) : null}
 
-      {groups.map((group) => (
-        <section key={group.role} className="mt" aria-labelledby={`role-${group.role}`}>
-          <div className="spread">
-            <h2 id={`role-${group.role}`} style={{ margin: 0 }}>
-              {group.heading}
-            </h2>
-            <span className="sub">{group.reporters.length} registered</span>
-          </div>
-          <p className="sub">{group.description}</p>
-          <div className="table-wrap">
-            <table>
-              <caption className="sr-only">
-                Registered {group.heading.toLowerCase()}, with their Stellar account, registry
-                reputation score and the last update to their entry
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" aria-sort={ariaSort("name")}>
-                    Name
-                  </th>
-                  <th scope="col">Address</th>
-                  <th scope="col" aria-sort={ariaSort("reputation")}>
-                    <span title={REPUTATION_TOOLTIP}>Reputation</span>
-                    <span className="sr-only">: {REPUTATION_TOOLTIP}</span>
-                  </th>
-                  <th scope="col">Last update</th>
-                </tr>
-              </thead>
-              <tbody>
-                {group.reporters.map((reporter) => {
-                  const at = updatedAt(reporter.updated_at);
-                  const reputation = reputationOf(reporter);
-                  return (
-                    <tr key={reporter.address}>
-                      <td>{reporter.name || "—"}</td>
-                      <td>
-                        <a
-                          className="mono"
-                          href={explorer.account(reporter.address)}
-                          target="_blank"
-                          rel="noreferrer"
-                          title={reporter.address}
-                        >
-                          {shortAddress(reporter.address, 8)}
-                        </a>
-                      </td>
-                      <td
-                        className="num"
-                        title={
-                          reputation === null ? "No reputation score recorded" : undefined
-                        }
-                      >
-                        {reputation === null ? "—" : reputation.toLocaleString()}
-                      </td>
-                      <td className="num">
-                        {at ? (
-                          <time dateTime={at.iso} title={new Date(at.epoch * 1000).toUTCString()}>
-                            {ago(now - at.epoch)}
-                          </time>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ))}
+      {groups.map((group) => {
+        const rows = group.reporters.map((r) => {
+          const at = updatedAt(r.updated_at);
+          return {
+            role: group.heading,
+            name: reporterName(r),
+            address: r.address,
+            stake: formatStake(r.stake),
+            reports: r.reports !== undefined ? r.reports.toLocaleString() : "—",
+            disputes: r.disputes !== undefined ? r.disputes.toLocaleString() : "—",
+            reputation: reputationText(r),
+            lastUpdate: at ? new Date(at.epoch * 1000).toISOString().slice(0, 10) : "—",
+          };
+        });
+        return (
+          <section key={group.role} className="mt" aria-labelledby={`role-${group.role}`}>
+            <div className="spread">
+              <div>
+                <h2 id={`role-${group.role}`} style={{ margin: 0 }}>
+                  {group.heading}
+                </h2>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <CsvExportButton
+                  rows={rows}
+                  filename={`plimsoll-reporters-${group.role}`}
+                  label="Export CSV"
+                />
+              </div>
+              <span className="sub">{group.reporters.length} registered</span>
+            </div>
+            <p className="sub">{group.description}</p>
+            <ReporterTable group={group} now={now} />
+          </section>
+        );
+      })}
     </>
   );
 }

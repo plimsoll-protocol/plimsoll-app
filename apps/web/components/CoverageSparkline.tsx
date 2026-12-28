@@ -10,9 +10,7 @@ const DEFAULT_HEIGHT = 24;
 const PAD = 2;
 
 function finitePoints(points: readonly SparklinePoint[]): SparklinePoint[] {
-  return points.filter(
-    (p) => Number.isFinite(p.t) && Number.isFinite(p.bps) && p.bps >= 0,
-  );
+  return points.filter((p) => Number.isFinite(p.t) && Number.isFinite(p.bps) && p.bps >= 0);
 }
 
 /**

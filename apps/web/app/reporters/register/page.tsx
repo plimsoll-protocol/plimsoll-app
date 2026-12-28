@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { StrKey } from "@stellar/stellar-sdk";
 import { Role } from "@plimsoll/sdk";
 import { explorer } from "@/lib/config";
-import { contracts } from "@/lib/data";
+import { getContracts } from "@/lib/data";
 import {
   REPORTER_CONFIRMATION_WINDOW_SECONDS,
   confirmationSecondsRemaining,
@@ -58,6 +58,7 @@ export default function ReporterRegistrationPage() {
     try {
       setStatus({ kind: "busy", message: "Checking registry administrator…" });
       const admin = await connectWallet();
+      const contracts = await getContracts();
       const registryAdmin = await contracts.registryAdmin();
       if (admin !== registryAdmin) {
         throw new Error("The connected wallet is not the reporter registry administrator.");
@@ -105,7 +106,7 @@ export default function ReporterRegistrationPage() {
       }
 
       setStatus({ kind: "busy", message: "Checking reporter activation…" });
-      const reporter = await contracts.getReporter(address);
+      const reporter = await (await getContracts()).getReporter(address);
       if (!reporter) {
         throw new Error("The reporter is not active in the registry yet.");
       }

@@ -1,12 +1,5 @@
 export type NavIconName =
-  | "assets"
-  | "reporters"
-  | "mainnet"
-  | "report"
-  | "list"
-  | "integrate"
-  | "about"
-  | "settings";
+  "assets" | "reporters" | "mainnet" | "report" | "list" | "integrate" | "about" | "settings";
 
 export interface NavItem {
   href: string;

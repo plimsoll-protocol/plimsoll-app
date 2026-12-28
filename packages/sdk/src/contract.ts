@@ -15,6 +15,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { Buffer } from "buffer";
 import { GasEstimateCache } from "./cache";
+import { RequestDeduplicator } from "./dedupe";
 import { RegistryError, describeError, parseContractErrorCode } from "./errors";
 import { TESTNET } from "./networks";
 import { retry, type RetryOptions, type RetryPolicy } from "./retry";
@@ -70,6 +71,32 @@ export interface SubmitOptions extends RetryPolicy {
   retries?: number;
   /** Alias for `initialDelayMs`, kept for callers of the original API. */
   retryDelayMs?: number;
+}
+
+/** Options for building a transaction from a bare operation for simulation. */
+export interface SimulateOptions {
+  /** Transaction source account. Defaults to a throwaway account for read-only calls. */
+  source?: string;
+  /** Base fee per operation in stroops, as a string or number. */
+  fee?: string | number;
+  /** Seconds the transaction stays valid. Default 300. */
+  timeoutSeconds?: number;
+}
+
+/** Result of a dry-run simulation; nothing is signed or broadcast. */
+export interface SimulationResult {
+  /** True when the RPC simulated the transaction without an error. */
+  ok: boolean;
+  /** Decoded native return value, or null when there is none. */
+  result: unknown;
+  /** RPC simulation error text when `ok` is false. */
+  error: string | undefined;
+  /** Resource fee in stroops the RPC estimates, as a string. */
+  minResourceFee: string;
+  /** Authorization entries the call would require. */
+  auth: readonly unknown[];
+  /** Diagnostic events emitted during simulation. */
+  events: readonly unknown[];
 }
 
 /** Options for {@link estimateFee}. */

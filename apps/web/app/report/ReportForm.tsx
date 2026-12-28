@@ -13,7 +13,7 @@ import {
 } from "@plimsoll/sdk";
 import { CopyButton } from "@/components/ui";
 import { explorer } from "@/lib/config";
-import { contracts, loadAssets, type AssetView } from "@/lib/data";
+import { getContracts, loadAssets, type AssetView } from "@/lib/data";
 import { checkAmount } from "@/lib/report-preview";
 import { failTxToast, stageTxToast, startTxToast, succeedTxToast } from "@/lib/tx-toast";
 import { WalletError, connectWallet, signXdr } from "@/lib/wallet";
@@ -53,8 +53,8 @@ export default function ReportForm() {
       return;
     }
     setTier(undefined);
-    contracts
-      .getReporter(address)
+    getContracts()
+      .then((contracts) => contracts.getReporter(address))
       .then((info) => {
         if (info?.role === Role.Auditor) setTier(Tier.AuditorSigned);
         else if (info?.role === Role.Transcriber) setTier(Tier.Transcribed);
@@ -102,6 +102,7 @@ export default function ReportForm() {
       const units = amountCheck.units;
       const asOfSecs = Math.floor(new Date(`${asOf}T00:00:00Z`).getTime() / 1000);
       setStatus({ kind: "busy", msg: "Simulating…" });
+      const contracts = await getContracts();
       const xdr = await contracts.preparePostReserve({
         reporter: address,
         sac,

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { shortAddress } from "@plimsoll/sdk";
 import { CopyButton, Skeleton } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
-import { contracts } from "@/lib/data";
+import { getContracts } from "@/lib/data";
 
 /** Simulated pending admin action entry. In a future upgrade the coverage
  *  ledger and reporter registry will expose a time-locked action queue; until
@@ -41,7 +41,8 @@ export default function AdminPage() {
 
   useEffect(() => {
     setNowSecs(Math.floor(Date.now() / 1000));
-    Promise.all([contracts.registryAdmin(), contracts.ledgerAdmin()])
+    getContracts()
+      .then((contracts) => Promise.all([contracts.registryAdmin(), contracts.ledgerAdmin()]))
       .then(([registryAdmin, ledgerAdmin]) => {
         setInfo({
           registryAdmin,

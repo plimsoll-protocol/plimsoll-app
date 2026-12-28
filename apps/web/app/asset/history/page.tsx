@@ -16,7 +16,8 @@ import {
 import { ago, bpsToPercent, tierLabel, tierFromName } from "@plimsoll/sdk";
 import type { IndexerReport } from "@plimsoll/sdk";
 import { ChartTooltip } from "@/components/ChartTooltip";
-import { Skeleton, nowSecs } from "@/components/ui";
+import { CopyButton, Skeleton, nowSecs } from "@/components/ui";
+import { ChartPlaceholder } from "@/components/charts/ChartImage";
 import {
   clampTooltipX,
   formatBpsExact,

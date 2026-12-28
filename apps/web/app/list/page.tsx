@@ -11,6 +11,7 @@ import {
   parseContractErrorCode,
   sacAddress,
 } from "@plimsoll/sdk";
+import { CopyButton } from "@/components/ui";
 import { config, explorer } from "@/lib/config";
 import { getContracts, loadAssets } from "@/lib/data";
 import { unissuedWarning } from "@/lib/watch";
@@ -74,8 +75,8 @@ export default function ListPage() {
     setListedOnLedger(null);
     if (!sac) return;
     let cancelled = false;
-    contracts
-      .getAsset(sac)
+    getContracts()
+      .then((contracts) => contracts.getAsset(sac))
       .then((a) => {
         if (!cancelled) setListedOnLedger(a !== null);
       })
@@ -155,6 +156,7 @@ export default function ListPage() {
       await signAndSend(
         (src) => contracts.prepareDeploySac(src, code, issuer),
         "asset contract deployment",
+        toastId,
       );
       await list();
     } catch (e) {

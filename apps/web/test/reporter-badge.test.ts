@@ -29,9 +29,7 @@ describe("reporter verification badge", () => {
 
   it("renders nothing for transcribers, supply posters and unknown roles", () => {
     for (const role of ["transcriber", "supply_poster", null, undefined] as const) {
-      expect(
-        renderToStaticMarkup(createElement(ReporterVerificationBadge, { role })),
-      ).toBe("");
+      expect(renderToStaticMarkup(createElement(ReporterVerificationBadge, { role }))).toBe("");
     }
   });
 });

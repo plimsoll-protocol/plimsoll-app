@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ChartTooltip } from "./ChartTooltip";
+import { ChartImage, type ChartImageSource } from "./charts/ChartImage";
 import {
   clampTooltipX,
   formatBpsExact,

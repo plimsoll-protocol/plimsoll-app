@@ -171,6 +171,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
     setDisputeError(null);
     try {
       const source = await connectWallet();
+      const contracts = await getContracts();
       const xdr = await contracts.prepareDisputeReport(
         source,
         disputeReport.sac ?? assetState?.sac ?? sac,

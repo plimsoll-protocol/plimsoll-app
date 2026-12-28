@@ -123,7 +123,7 @@ describe("chart tooltips", () => {
     expect(html).toContain('tabindex="0"');
     expect(html).toContain("left and right arrow keys");
     expect(html).toContain('role="status"');
-    expect(html).toContain('<circle');
+    expect(html).toContain("<circle");
   });
 
   it("styles tooltips with theme tokens so dark mode works", () => {
