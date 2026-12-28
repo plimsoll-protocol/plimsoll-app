@@ -95,6 +95,83 @@ for 60 seconds, and concurrent identical calls share one simulation. Each
 used by the top-level function, and `{ cache: false }` as the fourth argument
 disables caching for one call.
 
+To preview a ratio without a contract call, `computeCoverageBps(reserves, supply)`
+returns it in basis points as a `bigint`, rounded down, and `0n` when the supply
+is zero.
+
+### Dry-run a transaction
+
+`plimsoll.simulate(xdrOrOperation)` runs Soroban simulation without signing or
+broadcasting, and returns `{ ok, result, error, minResourceFee, auth, events }`.
+`simulatePrepared(xdr)` dry-runs the unsigned XDR from a `prepare*` method;
+`simulateOperation(op, opts?)` dry-runs a bare operation. A contract error
+comes back as `ok: false` and `error`, not thrown.
+
+### Offline coverage
+
+`new OfflineCoverageCache(plimsoll)` stores each successful `coverage` read in
+IndexedDB. When the live read fails, the last-known reading is returned with
+`fromCache: true`; if nothing is cached the original error is rethrown.
+Pass a custom `OfflineStore` (or `MemoryStore`) to use another backend.
+
+Concurrent identical contract reads and indexer GET requests are merged into
+one in-flight request automatically; `RequestDeduplicator` is exported for
+other queries.
+## Compose writes
+
+Single writes have `prepare*` shortcuts (`prepareListAsset`,
+`preparePostReserve`, …) returning one prepared, unsigned transaction XDR.
+To chain several writes, compose them with `transaction(source)`:
+
+```ts
+import { PlimsollContracts, TESTNET } from "@plimsoll/sdk";
+
+const plimsoll = new PlimsollContracts(TESTNET);
+const sac = TESTNET.assets.PUSD!.sac;
+
+/** A wallet that signs prepared transaction XDR, e.g. Freighter in a browser. */
+export interface Wallet {
+  sign(xdr: string): Promise<string>;
+}
+
+/**
+ * Lists an asset and posts its first reserve report as one composed chain.
+ * Soroban allows one contract operation per transaction, so the chain
+ * prepares one XDR per operation; they are signed and submitted in order.
+ */
+export async function listAndReport(
+  wallet: Wallet,
+  reporter: string,
+  amount: bigint,
+  docHash: string,
+  docUri: string,
+): Promise<string[]> {
+  const xdrs = await plimsoll
+    .transaction(reporter)
+    .listAsset(sac)
+    .postReserve({
+      reporter,
+      sac,
+      amount,
+      asOf: Math.floor(Date.now() / 1000),
+      docHash,
+      docUri,
+    })
+    .build();
+  const hashes: string[] = [];
+  for (const xdr of xdrs) hashes.push(await plimsoll.submit(await wallet.sign(xdr)));
+  return hashes;
+}
+```
+
+Soroban allows only one contract operation per transaction, so `build()`
+returns one prepared XDR per chained operation, with sequence numbers
+assigned in chain order from a single account read — sign and submit them in
+array order. Raw operations compose too: every write has an `*Operation`
+builder (`listAssetOperation`, `postReserveOperation`, …) for
+`addOperation`/`addOperations`, and `prepareBatch(source, ops)` prepares an
+operation list directly.
+
 ## Query the indexer
 
 The indexer serves every listed asset, its reports and its history in one
@@ -119,6 +196,14 @@ for (const asset of await indexer.listAssets(Tier.IssuerSigned)) {
 `IndexerClient` takes an optional `fetch` implementation as its second
 argument. A non-2xx response throws `IndexerError`, which carries the HTTP
 `status`.
+
+### Walk every page
+
+`indexer.reporterReportsAll(address, query?, { maxPages? })` follows `nextBefore`
+until the last page and returns `{ reports, complete, pages }`. `complete` is
+false when the walk stopped at `maxPages` (default 100) or the cursor did not
+move older. `collectPages` and `collectReporterReports` are exported for other
+cursor-paginated queries.
 
 ### Stream new reports
 
@@ -178,6 +263,42 @@ console.log(breakdown.liquidity_pools, breakdown.claimable_balances); // smalles
 
 The same check works for a reserve report: download `report.docUri` and
 compare it with `matchesHash(bytes, report.docHash)`.
+
+## Retries
+
+Every RPC call a client makes (`simulateTransaction`, `getAccount`,
+`prepareTransaction` and `sendTransaction`) is retried when it fails for a
+transient reason: a network error, a timeout, a 429 rate limit or a 5xx answer.
+A contract error or any other 4xx answer is returned at once, because another
+attempt cannot change it. `submit` also retries a `TRY_AGAIN_LATER` answer and
+never retries `ERROR`.
+
+The default is three retries, waiting 500 ms and doubling the wait each time,
+up to 30 seconds. Configure it on the client, or override it for one `submit`:
+
+```ts
+import { PlimsollContracts, TESTNET } from "@plimsoll/sdk";
+
+const plimsoll = new PlimsollContracts(TESTNET, {
+  retries: 5,
+  initialDelayMs: 250,
+  maxDelayMs: 8_000,
+  backoffFactor: 2,
+  jitter: 0.2,
+  onRetry: ({ attempt, delayMs, error }) =>
+    console.warn(`RPC retry ${attempt} in ${delayMs}ms`, error),
+});
+
+// A transaction signed by your wallet.
+const signedXdr = "AAAA...";
+
+await plimsoll.submit(signedXdr, { retries: 1, retryDelayMs: 100 });
+```
+
+`CoveredVaultClient` takes the same policy as its third argument. Pass a
+`signal` to cancel a pending call or the wait between attempts. `retry`,
+`computeBackoffDelay` and `isRetryableError` are exported for your own RPC
+calls.
 
 ## Examples are compiled
 

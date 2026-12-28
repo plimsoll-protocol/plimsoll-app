@@ -211,7 +211,8 @@ function HistoryDetail() {
                       })()}
                     </td>
                     <td className="mono" style={{ fontSize: "0.82rem" }}>
-                      {row.reporter.slice(0, 8)}…{row.reporter.slice(-4)}
+                      {row.reporter.slice(0, 8)}…{row.reporter.slice(-4)}{" "}
+                      <CopyButton value={row.reporter} label="reporter address" variant="icon" />
                     </td>
                     <td>
                       {row.docUri.startsWith("https://") || row.docUri.startsWith("http://") ? (
@@ -269,7 +270,11 @@ function LazyHistoryChart({ rows }: { rows: ChartRow[] }) {
 
   return (
     <div ref={containerRef} style={{ minHeight: 160 }}>
-      {visible ? <HistoryChart rows={rows} /> : null}
+      {visible ? (
+        <HistoryChart rows={rows} />
+      ) : (
+        <ChartPlaceholder height={160} label="Coverage history chart" />
+      )}
     </div>
   );
 }

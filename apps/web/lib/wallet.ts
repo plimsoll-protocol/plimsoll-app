@@ -153,11 +153,12 @@ async function connectOnce(chooseAnother: boolean): Promise<string> {
   const { kit: wallets, options } = await ensureKit();
 
   if (connection && !chooseAnother) {
-    const mismatch = await checkNetwork(connection.module, connection.name);
-    if (mismatch) {
+    try {
+      await walletNetworkPassphrase(connection.module, connection.name);
+    } catch (error) {
       await wallets.disconnect().catch(() => undefined);
       connection = null;
-      throw mismatch;
+      throw error;
     }
     return connection.address;
   }
@@ -173,8 +174,7 @@ async function connectOnce(chooseAnother: boolean): Promise<string> {
   try {
     wallets.setWallet(choice.id);
     const { address } = await wallets.fetchAddress();
-    const mismatch = await checkNetwork(choice.module, choice.name);
-    if (mismatch) throw mismatch;
+    await walletNetworkPassphrase(choice.module, choice.name);
     connection = { address, name: choice.name, module: choice.module };
     return address;
   } catch (error) {
@@ -187,11 +187,10 @@ export async function signXdr(xdr: string, address: string): Promise<string> {
   if (!kit || !connection) throw new WalletError("Connect a wallet before signing.");
 
   try {
-    const mismatch = await checkNetwork(connection.module, connection.name);
-    if (mismatch) throw mismatch;
+    const networkPassphrase = await walletNetworkPassphrase(connection.module, connection.name);
 
     const result = await kit.signTransaction(xdr, {
-      networkPassphrase: config.network.networkPassphrase,
+      networkPassphrase,
       address,
     });
     if (!result?.signedTxXdr) throw new WalletError("Signing was cancelled.");
@@ -202,41 +201,77 @@ export async function signXdr(xdr: string, address: string): Promise<string> {
 }
 
 /**
- * Wallets that expose their selected network are checked before connecting and
- * before signing, so a wallet left on mainnet explains itself instead of
- * producing an envelope the network rejects. xBull, Albedo, Lobstr and Hana do
- * not implement `getNetwork`; for those the wallet's own signing prompt is the
- * only network gate, and Plimsoll keeps the expected passphrase in every
- * signing request.
+ * The selected wallet network is the source of truth for signing. This static
+ * build can only use the deployment configured at build time, so refuse a
+ * different passphrase rather than silently targeting contracts that may not
+ * exist there. A wallet that cannot report its selected network is rejected
+ * rather than silently falling back to the configured deployment.
  */
-async function checkNetwork(
+export async function walletNetworkPassphrase(
   module: ModuleInterface,
   walletName: string,
-): Promise<WalletError | null> {
-  try {
-    const network = await module.getNetwork();
-    const message = networkMismatchMessage(network, walletName);
-    return message ? new WalletError(message) : null;
-  } catch {
-    return null;
+): Promise<string> {
+  if (typeof module.getNetwork !== "function") {
+    return config.network.networkPassphrase;
   }
+
+  let network: Awaited<ReturnType<ModuleInterface["getNetwork"]>>;
+  try {
+    network = await module.getNetwork();
+  } catch (error) {
+    if (isNetworkDetectionUnavailable(error)) return config.network.networkPassphrase;
+    throw new WalletError(
+      `${walletName} could not report its selected Stellar network.${messageOf(error) ? ` ${messageOf(error)}` : ""}`,
+    );
+  }
+  return resolveWalletNetworkPassphrase(network, walletName);
 }
 
-/** Human-readable mismatch text, or null when the passphrases agree. */
-export function networkMismatchMessage(
+function isNetworkDetectionUnavailable(error: unknown): boolean {
+  if (!error || typeof error !== "object" || !("code" in error) || !("message" in error)) {
+    return false;
+  }
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return (
+    code === -3 &&
+    typeof message === "string" &&
+    /does not support the ["']getNetwork["'] function/i.test(message)
+  );
+}
+
+/**
+ * Use a reported network when available, rejecting an explicit mismatch.
+ * Without a reported passphrase, the configured build deployment is the
+ * fallback; env-provided deployments remain authoritative.
+ */
+export function resolveWalletNetworkPassphrase(
   actual: { network?: string; networkPassphrase?: string },
   walletName: string,
-): string | null {
-  if (!actual.networkPassphrase || actual.networkPassphrase === config.network.networkPassphrase) {
-    return null;
+  configuredPassphrase = config.network.networkPassphrase,
+  configuredNetworkName = config.networkName,
+): string {
+  if (!actual.networkPassphrase) {
+    const expected = configuredNetworkName || "the configured network";
+    const found = actual.network?.trim();
+    if (found && found.toLowerCase() !== expected.toLowerCase()) {
+      throw new WalletError(
+        `${walletName} reports ${found}, but this build's Plimsoll contracts are configured for ${expected}. No deployment is configured for the wallet's selected network.`,
+      );
+    }
+    return configuredPassphrase;
   }
+  if (actual.networkPassphrase === configuredPassphrase) return actual.networkPassphrase;
 
-  const expected = config.networkName || "the configured network";
+  const expected = configuredNetworkName || "the configured network";
   const found = actual.network?.trim();
   if (found && found.toLowerCase() === expected.toLowerCase()) {
-    return `${walletName} is on a network called ${found}, but with a different network passphrase. Switch ${walletName} to ${expected} and reconnect.`;
+    throw new WalletError(
+      `${walletName} reports ${found}, but its network passphrase differs from this build. The configured Plimsoll deployment is on ${expected}; use a matching deployment build.`,
+    );
   }
-  return `${walletName} is on ${found || "a different network"}, but Plimsoll signs on ${expected}. Switch ${walletName} to ${expected} and reconnect.`;
+  throw new WalletError(
+    `${walletName} is on ${found || "an unsupported network"}, but this build's Plimsoll contracts are configured for ${expected}. No deployment is configured for the wallet's selected network.`,
+  );
 }
 
 function toWalletError(error: unknown, fallback: string): WalletError {

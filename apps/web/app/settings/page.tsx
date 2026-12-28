@@ -5,7 +5,11 @@ import { FormEvent, useEffect, useState } from "react";
 import { IndexerError } from "@plimsoll/sdk";
 import type { IndexerWebhook } from "@plimsoll/sdk";
 import { indexer, loadAssets, type AssetView } from "@/lib/data";
+import { PreferencesSync } from "@/components/PreferencesSync";
 import { RefreshControls } from "@/components/RefreshControls";
+import { CsvExportButton } from "@/components/CsvExportButton";
+import { CHART_PALETTE_OPTIONS, type ChartPalette } from "@/lib/chart-palette";
+import { useChartPaletteSetting } from "@/lib/use-chart-palette";
 import { useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { buttonLabel, noticeFor, runWebhookTest, type WebhookTestState } from "@/lib/webhook-test";
 
@@ -45,6 +49,15 @@ function validateThreshold(pct: string): string | null {
   return null;
 }
 
+function webhookCsvRows(webhooks: IndexerWebhook[]) {
+  return webhooks.map((w) => ({
+    url: w.url,
+    threshold: `${(w.threshold_bps / 100).toFixed(2)}%`,
+    asset: w.sac ? `${w.sac.slice(0, 8)}…` : "All",
+    registered: new Date(w.created_at).toISOString().slice(0, 10),
+  }));
+}
+
 /** The outcome of a webhook test, announced to screen readers when it appears. */
 function TestNotice({ state }: { state: WebhookTestState | undefined }) {
   const notice = noticeFor(state);
@@ -70,6 +83,7 @@ export default function SettingsPage() {
   // Where each webhook's "Send test payload" stands, keyed by webhook id.
   const [tests, setTests] = useState<Record<string, WebhookTestState>>({});
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
+  const [chartPalette, setChartPalette] = useChartPaletteSetting();
 
   const indexerAvailable = indexer !== null;
 
@@ -241,7 +255,16 @@ export default function SettingsPage() {
 
       {webhooks && webhooks.length > 0 ? (
         <>
-          <h2>Registered webhooks</h2>
+          <div className="spread">
+            <div>
+              <h2 style={{ margin: 0 }}>Registered webhooks</h2>
+            </div>
+            <CsvExportButton
+              rows={webhookCsvRows(webhooks)}
+              filename="plimsoll-webhooks"
+              label="Export CSV"
+            />
+          </div>
           <div className="table-wrap">
             <table>
               <thead>
@@ -319,6 +342,41 @@ export default function SettingsPage() {
         Off disables automatic refresh entirely; the Refresh button on each page still fetches on
         demand.
       </p>
+
+      <h2>Chart colour palette</h2>
+      <p className="sub" style={{ maxWidth: 640 }}>
+        Choose the colours used by the coverage history, comparison and reporter charts. The choice
+        is stored in your browser and applies to every chart on the site.
+      </p>
+      <fieldset className="chart-palette-options mt">
+        <legend className="sr-only">Chart colour palette</legend>
+        {CHART_PALETTE_OPTIONS.map((option) => (
+          <label key={option.value} className="chart-palette-option">
+            <input
+              type="radio"
+              name="chart-palette"
+              value={option.value}
+              checked={chartPalette === option.value}
+              onChange={() => setChartPalette(option.value as ChartPalette)}
+            />
+            <span className="chart-palette-text">
+              <span className="chart-palette-label">{option.label}</span>
+              <span className="sub">{option.description}</span>
+            </span>
+            <span className="chart-palette-swatches" aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <span
+                  key={n}
+                  className="chart-palette-swatch"
+                  style={{ background: `var(--series-${n})` }}
+                />
+              ))}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <PreferencesSync />
 
       <p className="sub" style={{ marginTop: 24 }}>
         <Link href="/">Back to assets</Link>

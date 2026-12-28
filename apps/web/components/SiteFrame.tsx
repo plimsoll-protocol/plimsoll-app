@@ -4,6 +4,9 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Sidebar } from "./Sidebar";
 import { Footer, Header } from "./SiteChrome";
+import { PwaRegistration } from "./PwaRegistration";
+import { ThemeProvider } from "./ThemeProvider";
+import { Toaster } from "./Toaster";
 
 export function SiteFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();

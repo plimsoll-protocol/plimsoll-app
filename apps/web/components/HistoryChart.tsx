@@ -33,7 +33,28 @@ interface ActivePoint {
   y: number;
 }
 
-export function HistoryChart({ points }: { points: HistoryPoint[] }) {
+export function HistoryChart({
+  points,
+  image,
+}: {
+  points: HistoryPoint[];
+  /** A pre-rendered chart image, shown with a blur placeholder while it loads. */
+  image?: ChartImageSource;
+}) {
+  if (image) {
+    return (
+      <div className="history-chart">
+        <ChartImage
+          src={image.src}
+          alt={image.alt ?? "Coverage history chart (UTC)"}
+          width={image.width ?? W}
+          height={image.height ?? H}
+          blurDataUrl={image.blurDataUrl}
+        />
+      </div>
+    );
+  }
+
   if (points.length === 0) return null;
   return <HistoryChartInner points={points} />;
 }
@@ -144,8 +165,8 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
       >
         <defs>
           <linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--sea)" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="var(--sea)" stopOpacity="0.03" />
+            <stop offset="0%" stopColor="var(--chart-line)" stopOpacity="0.25" />
+            <stop offset="100%" stopColor="var(--chart-line)" stopOpacity="0.03" />
           </linearGradient>
           <clipPath id="chart-clip">
             <rect x={PAD.left} y={PAD.top} width={INNER_W} height={INNER_H} />
@@ -162,7 +183,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
                 y1={y}
                 x2={PAD.left + INNER_W}
                 y2={y}
-                stroke="var(--line)"
+                stroke="var(--chart-grid)"
                 strokeWidth="1"
               />
               <text
@@ -171,7 +192,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
                 textAnchor="end"
                 dominantBaseline="middle"
                 fontSize="11"
-                fill="var(--ink-3)"
+                fill="var(--chart-axis)"
               >
                 {bpsPct(bps, 0)}
               </text>
@@ -185,7 +206,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
           y1={yOf(10_000).toFixed(1)}
           x2={PAD.left + INNER_W}
           y2={yOf(10_000).toFixed(1)}
-          stroke="var(--ok)"
+          stroke="var(--chart-ref)"
           strokeWidth="1"
           strokeDasharray="4 3"
           opacity="0.6"
@@ -198,7 +219,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
         <path
           d={pathD}
           fill="none"
-          stroke="var(--sea)"
+          stroke="var(--chart-line)"
           strokeWidth="2"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -227,7 +248,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
               y={PAD.top + INNER_H + 16}
               textAnchor="middle"
               fontSize="11"
-              fill="var(--ink-3)"
+              fill="var(--chart-axis)"
             >
               {formatUtcDate(p.t)}
             </text>
@@ -240,7 +261,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
           y={PAD.top + INNER_H + 32}
           textAnchor="end"
           fontSize="10"
-          fill="var(--ink-3)"
+          fill="var(--chart-axis)"
         >
           UTC
         </text>
@@ -251,7 +272,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
           y1={PAD.top}
           x2={PAD.left}
           y2={PAD.top + INNER_H}
-          stroke="var(--line)"
+          stroke="var(--chart-grid)"
           strokeWidth="1"
         />
         <line
@@ -259,7 +280,7 @@ function HistoryChartInner({ points }: { points: HistoryPoint[] }) {
           y1={PAD.top + INNER_H}
           x2={PAD.left + INNER_W}
           y2={PAD.top + INNER_H}
-          stroke="var(--line)"
+          stroke="var(--chart-grid)"
           strokeWidth="1"
         />
       </svg>

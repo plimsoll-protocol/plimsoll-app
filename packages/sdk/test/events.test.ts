@@ -279,3 +279,90 @@ describe("subscribeCoverageEvents", () => {
     sub.unsubscribe();
   });
 });
+
+describe("asset lifecycle events", () => {
+  it("delivers an asset_listed event to the callback", () => {
+    const es = new MockEventSource();
+    const received: CoverageEvent[] = [];
+    const sub = subscribeCoverageEvents("http://indexer", "C123", (ev) => received.push(ev), {
+      eventSourceFactory: makeFactory([es]),
+    });
+
+    es.emit({
+      kind: "asset_listed",
+      sac: "C123",
+      code: "PUSD",
+      issuer: "GA…",
+      ledger: 100,
+      tx_hash: "abc",
+      listed_at: "2026-01-01T00:00:00Z",
+    });
+
+    expect(received).toHaveLength(1);
+    expect(received[0]?.kind).toBe("asset_listed");
+    sub.unsubscribe();
+  });
+
+  it("delivers an asset_delisted event to the callback", () => {
+    const es = new MockEventSource();
+    const received: CoverageEvent[] = [];
+    const sub = subscribeCoverageEvents("http://indexer", "C123", (ev) => received.push(ev), {
+      eventSourceFactory: makeFactory([es]),
+    });
+
+    es.emit({
+      kind: "asset_delisted",
+      sac: "C123",
+      ledger: 200,
+      tx_hash: "def",
+      delisted_at: "2026-06-01T00:00:00Z",
+    });
+
+    expect(received).toHaveLength(1);
+    expect(received[0]?.kind).toBe("asset_delisted");
+    sub.unsubscribe();
+  });
+
+  it("delivers an asset_aliased event to the callback", () => {
+    const es = new MockEventSource();
+    const received: CoverageEvent[] = [];
+    const sub = subscribeCoverageEvents("http://indexer", "C123", (ev) => received.push(ev), {
+      eventSourceFactory: makeFactory([es]),
+    });
+
+    es.emit({
+      kind: "asset_aliased",
+      sac: "C123",
+      alias_code: "USDC",
+      alias_issuer: "GB…",
+      ledger: 300,
+      tx_hash: "ghi",
+      aliased_at: "2026-07-01T00:00:00Z",
+    });
+
+    expect(received).toHaveLength(1);
+    expect(received[0]?.kind).toBe("asset_aliased");
+    sub.unsubscribe();
+  });
+
+  it("delivers an asset_succession event to the callback", () => {
+    const es = new MockEventSource();
+    const received: CoverageEvent[] = [];
+    const sub = subscribeCoverageEvents("http://indexer", "C123", (ev) => received.push(ev), {
+      eventSourceFactory: makeFactory([es]),
+    });
+
+    es.emit({
+      kind: "asset_succession",
+      predecessor_sac: "C123",
+      successor_sac: "C456",
+      ledger: 400,
+      tx_hash: "jkl",
+      succeeded_at: "2026-08-01T00:00:00Z",
+    });
+
+    expect(received).toHaveLength(1);
+    expect(received[0]?.kind).toBe("asset_succession");
+    sub.unsubscribe();
+  });
+});

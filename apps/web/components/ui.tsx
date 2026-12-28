@@ -189,6 +189,10 @@ const STATUS_TEXT: Record<CoverageStatus, string> = {
   unknown: "No data",
 };
 
+export function statusLabel(status: CoverageStatus): string {
+  return STATUS_TEXT[status];
+}
+
 export function statusExplanation(status: CoverageStatus): string {
   const minimum = bpsToPercent(DEFAULT_MIN_BPS) ?? "100%";
   const maxAge = `${DEFAULT_MAX_AGE_SECONDS / 86_400} days`;
@@ -216,6 +220,18 @@ export function StatusPill({ status }: { status: CoverageStatus }) {
       </div>
     </details>
   );
+}
+
+const STATUS_DOT_CLASS: Record<CoverageStatus, string> = {
+  covered: "status-dot-ok",
+  under: "status-dot-unreachable",
+  stale: "status-dot-lagging",
+  unknown: "status-dot-ok",
+};
+
+export function StatusDot({ status }: { status: CoverageStatus }) {
+  const dotClass = STATUS_DOT_CLASS[status] ?? "status-dot-ok";
+  return <span className={`status-dot ${dotClass}`} aria-hidden="true" />;
 }
 
 export function CoverageLegend() {

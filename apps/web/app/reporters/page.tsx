@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ago, shortAddress, type IndexerReporter } from "@plimsoll/sdk";
 import { Breadcrumb } from "@/components/Breadcrumb";
-import { Skeleton, nowSecs } from "@/components/ui";
+import { CsvExportButton } from "@/components/CsvExportButton";
+import { CopyButton, Skeleton, nowSecs } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporters } from "@/lib/data";
 import { reporterHref } from "@/lib/reporter-profile";
@@ -28,7 +29,9 @@ import {
   type SortDirection,
 } from "@/lib/reporters";
 import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
+import { touchPreferences } from "@/lib/preference-events";
 import { RefreshControls } from "@/components/RefreshControls";
+import { useVirtualWindow } from "@/components/virtualization";
 
 type InTableSort = "name" | "stake" | "reports" | "disputes" | "reputation" | "updated";
 
@@ -36,6 +39,10 @@ function formatStake(stroops: string | undefined): string {
   if (stroops === undefined) return "—";
   const n = Number(BigInt(stroops)) / 1e7;
   return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })} XLM`;
+}
+
+function reporterName(r: IndexerReporter): string {
+  return r.name || shortAddress(r.address, 6);
 }
 
 function SortTh({
@@ -61,7 +68,7 @@ function SortTh({
       title={tooltip}
       aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
     >
-      <button className="sort-btn" onClick={() => onSort(col)}>
+      <button type="button" className="sort-btn" onClick={() => onSort(col)}>
         {label}
         {arrow}
       </button>
@@ -72,6 +79,25 @@ function SortTh({
 function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
   const [sortKey, setSortKey] = useState<InTableSort>("name");
   const [sortDir, setSortDir] = useState<SortDirection>("asc");
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    reporter: IndexerReporter;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setContextMenu(null);
+    };
+    const onClick = () => setContextMenu(null);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
+    };
+  }, [contextMenu]);
 
   const hasExtended = group.reporters.some(
     (r) =>
@@ -115,13 +141,42 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
       a.address.localeCompare(b.address) * sign
     );
   });
+  const {
+    ref: virtualRef,
+    range: virtualRange,
+    onScroll: virtualOnScroll,
+    onFocusCapture: virtualOnFocusCapture,
+    onBlurCapture: virtualOnBlurCapture,
+  } = useVirtualWindow(rows.length, 56);
+  const windowed = rows.length > 80;
+  const first = windowed ? virtualRange.start : 0;
+  const last = windowed ? virtualRange.end : rows.length;
+  const visibleRows = rows.slice(first, last);
+  const columns = hasExtended ? 7 : 3;
 
   return (
-    <div className="table-wrap">
-      <table>
+    <div
+      ref={virtualRef}
+      className={`table-wrap${windowed ? " virtualized-scroll virtualized-table" : ""}`}
+      onScroll={windowed ? virtualOnScroll : undefined}
+      onFocusCapture={
+        windowed
+          ? (event) => {
+              if (event.target instanceof Element && event.target.closest("tbody")) {
+                virtualOnFocusCapture();
+              }
+            }
+          : undefined
+      }
+      onBlurCapture={windowed ? virtualOnBlurCapture : undefined}
+    >
+      <table aria-rowcount={windowed ? rows.length + 1 : undefined}>
         <caption className="sr-only">
           Registered {group.heading.toLowerCase()}, with their Stellar account and the last update
           to their entry
+          {windowed
+            ? `. Showing rows ${first + 1}–${last} of ${rows.length}; keyboard focus exposes all rows.`
+            : "."}
         </caption>
         <thead>
           <tr>
@@ -170,10 +225,23 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((reporter) => {
+          {windowed && virtualRange.top > 0 ? (
+            <tr aria-hidden="true">
+              <td colSpan={columns} style={{ height: virtualRange.top, padding: 0, border: 0 }} />
+            </tr>
+          ) : null}
+          {visibleRows.map((reporter, index) => {
             const at = updatedAt(reporter.updated_at);
             return (
-              <tr key={reporter.address}>
+              <tr
+                key={reporter.address}
+                aria-rowindex={windowed ? first + index + 2 : undefined}
+                className={windowed ? "virtualized-reporter-row" : undefined}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setContextMenu({ x: event.clientX, y: event.clientY, reporter });
+                }}
+              >
                 <td>
                   <Link href={reporterHref(reporter.address)}>
                     {reporter.name || shortAddress(reporter.address, 6)}
@@ -188,7 +256,8 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
                     title={reporter.address}
                   >
                     {shortAddress(reporter.address, 8)}
-                  </a>
+                  </a>{" "}
+                  <CopyButton value={reporter.address} label="reporter address" variant="icon" />
                 </td>
                 {hasExtended ? (
                   <>
@@ -216,8 +285,47 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
               </tr>
             );
           })}
+          {windowed && virtualRange.bottom > 0 ? (
+            <tr aria-hidden="true">
+              <td
+                colSpan={columns}
+                style={{ height: virtualRange.bottom, padding: 0, border: 0 }}
+              />
+            </tr>
+          ) : null}
         </tbody>
       </table>
+      {contextMenu ? (
+        <div
+          role="menu"
+          aria-label="Reporter actions"
+          className="context-menu"
+          style={{ position: "fixed", top: contextMenu.y, left: contextMenu.x, zIndex: 1000 }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              window.location.assign(reporterHref(contextMenu.reporter.address));
+              setContextMenu(null);
+            }}
+          >
+            View reporter
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="context-menu-item"
+            onClick={() => {
+              void navigator.clipboard?.writeText(contextMenu.reporter.address);
+              setContextMenu(null);
+            }}
+          >
+            Copy address
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -263,6 +371,7 @@ export default function ReportersPage() {
   const setPanel = (open: boolean) => {
     setPanelOpen(open);
     writeFilterPanelOpen(typeof window === "undefined" ? null : window.localStorage, open);
+    touchPreferences();
   };
 
   const filtered = reporters ? filterReporters(reporters, filter) : [];
@@ -283,7 +392,8 @@ export default function ReportersPage() {
       <p className="sub" style={{ maxWidth: 680 }}>
         Reserve figures carry the weight of whoever signed them. These are the auditors,
         transcribers and supply posters registered on {config.networkName}, their stake, report and
-        dispute history, and when each was last updated.
+        dispute history, and when each was last updated.{" "}
+        <Link href="/reporters/diversity/">Diversity leaderboard →</Link>
       </p>
 
       {noIndexer ? (
@@ -408,18 +518,42 @@ export default function ReportersPage() {
         </div>
       ) : null}
 
-      {groups.map((group) => (
-        <section key={group.role} className="mt" aria-labelledby={`role-${group.role}`}>
-          <div className="spread">
-            <h2 id={`role-${group.role}`} style={{ margin: 0 }}>
-              {group.heading}
-            </h2>
-            <span className="sub">{group.reporters.length} registered</span>
-          </div>
-          <p className="sub">{group.description}</p>
-          <ReporterTable group={group} now={now} />
-        </section>
-      ))}
+      {groups.map((group) => {
+        const rows = group.reporters.map((r) => {
+          const at = updatedAt(r.updated_at);
+          return {
+            role: group.heading,
+            name: reporterName(r),
+            address: r.address,
+            stake: formatStake(r.stake),
+            reports: r.reports !== undefined ? r.reports.toLocaleString() : "—",
+            disputes: r.disputes !== undefined ? r.disputes.toLocaleString() : "—",
+            reputation: reputationText(r),
+            lastUpdate: at ? new Date(at.epoch * 1000).toISOString().slice(0, 10) : "—",
+          };
+        });
+        return (
+          <section key={group.role} className="mt" aria-labelledby={`role-${group.role}`}>
+            <div className="spread">
+              <div>
+                <h2 id={`role-${group.role}`} style={{ margin: 0 }}>
+                  {group.heading}
+                </h2>
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <CsvExportButton
+                  rows={rows}
+                  filename={`plimsoll-reporters-${group.role}`}
+                  label="Export CSV"
+                />
+              </div>
+              <span className="sub">{group.reporters.length} registered</span>
+            </div>
+            <p className="sub">{group.description}</p>
+            <ReporterTable group={group} now={now} />
+          </section>
+        );
+      })}
     </>
   );
 }

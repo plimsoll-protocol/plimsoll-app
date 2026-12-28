@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { Tier, bpsToPercent, formatUnits, tierLabel } from "@plimsoll/sdk";
+import { CopyButton } from "./ui";
 
 export interface DisputedReportDetails {
   reporter: string;
@@ -31,17 +32,24 @@ export function DisputeConfirmModal({
   error = null,
 }: DisputeConfirmModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (!isOpen || !report) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (isOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!isOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isOpen]);
+    const active = document.activeElement;
+    previousFocus.current = active instanceof HTMLElement ? active : null;
+    if (!dialog.open) dialog.showModal();
+
+    return () => {
+      if (dialog.open) dialog.close();
+      const trigger = previousFocus.current;
+      previousFocus.current = null;
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, [isOpen, report]);
 
   if (!isOpen || !report) return null;
 
@@ -52,6 +60,7 @@ export function DisputeConfirmModal({
     <dialog
       ref={dialogRef}
       className="dispute-dialog"
+      aria-modal="true"
       aria-labelledby="dispute-dialog-title"
       aria-describedby="dispute-dialog-desc"
       onCancel={(e) => {
@@ -108,7 +117,8 @@ export function DisputeConfirmModal({
                   `${report.reporter.slice(0, 6)}…${report.reporter.slice(-5)}`
                 ) : (
                   report.reporter
-                )}
+                )}{" "}
+                <CopyButton value={report.reporter} label="reporter address" variant="icon" />
               </dd>
             </div>
 

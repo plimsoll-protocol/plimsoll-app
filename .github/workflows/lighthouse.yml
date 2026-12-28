@@ -1,0 +1,44 @@
+name: Lighthouse CI
+
+# Builds the static export and checks every pull request against the
+# performance budgets in lighthouserc.json. The assertions cover category
+# scores, Core Web Vitals and transferred resource sizes.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: lighthouse performance budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build SDK
+        run: npm run build -w @plimsoll/sdk
+      - name: Build web
+        run: npm run build -w @plimsoll/web
+        env:
+          # Keep the audit deterministic: do not wait on the external indexer.
+          NEXT_PUBLIC_INDEXER_URL: none
+      - name: Run Lighthouse CI performance budgets
+        run: npm run lighthouse
+      - name: Upload the Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: .lighthouseci
+          retention-days: 7

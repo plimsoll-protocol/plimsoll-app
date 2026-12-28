@@ -31,6 +31,8 @@
 * [Local setup](developers/local-setup.md)
 * [Environment variables](developers/environment.md)
 * [TypeScript SDK](developers/sdk.md)
+* [Migrating from direct RPC calls](developers/migration.md)
+* [Web component library](developers/components.md)
 * [Indexer API](developers/indexer-api.md)
 * [Deploying](developers/deploying.md)
 

@@ -40,6 +40,7 @@
     "codegen": "node scripts/codegen-abi.mjs",
     "codegen:check": "node scripts/codegen-abi.mjs --check",
     "test": "vitest run",
+    "test:integration": "vitest run test/integration",
     "typecheck": "tsc --noEmit && tsc --noEmit -p examples",
     "size": "size-limit"
   },

@@ -262,6 +262,24 @@ describe("PlimsollContracts writes", () => {
     expect(scValToNative(call.args[0]!)).toBe(reporter);
   });
 
+  it("encodes top_up_stake and reduce_stake with i128 stroops", async () => {
+    const client = new PlimsollContracts(config);
+    const admin = Keypair.random().publicKey();
+    const reporter = Keypair.random().publicKey();
+    vi.spyOn(client.server, "getAccount").mockResolvedValue(new Account(admin, "1"));
+    vi.spyOn(client.server, "prepareTransaction").mockImplementation(async (tx) => tx as never);
+    for (const [fn, prepare] of [
+      ["top_up_stake", () => client.prepareTopUpStake(admin, reporter, 15_000_000n)],
+      ["reduce_stake", () => client.prepareReduceStake(admin, reporter, 5_000_000n)],
+    ] as const) {
+      const call = invocationOf(await prepare());
+      expect(String(call.functionName)).toBe(fn);
+      expect(scValToNative(call.args[0]!)).toBe(reporter);
+      expect(scValToNative(call.args[1]!)).toBe(fn === "top_up_stake" ? 15_000_000n : 5_000_000n);
+    }
+    await expect(client.prepareTopUpStake(admin, reporter, 0n)).rejects.toThrow(/positive/);
+  });
+
   it("validates names by UTF-8 byte length before preparing", async () => {
     const client = new PlimsollContracts(config);
     const admin = Keypair.random().publicKey();
@@ -390,6 +408,115 @@ describe("PlimsollContracts writes", () => {
       295,
     );
     expect(Number(d.timeBounds!.maxTime) - Math.floor(Date.now() / 1000)).toBeLessThanOrEqual(300);
+  });
+});
+
+describe("transaction builder composability", () => {
+  const source = Keypair.random().publicKey();
+  const reserve = {
+    reporter: source,
+    sac,
+    amount: 1_020_000n,
+    asOf: 1_700_000_000,
+    docHash: "ab".repeat(32),
+    docUri: "https://example.com/reserves.pdf",
+  };
+
+  function stubbedClient() {
+    const client = new PlimsollContracts(config);
+    const getAccount = vi
+      .spyOn(client.server, "getAccount")
+      .mockResolvedValue(new Account(source, "41"));
+    const prepare = vi
+      .spyOn(client.server, "prepareTransaction")
+      .mockImplementation(async (tx) => tx as Transaction);
+    return { client, getAccount, prepare };
+  }
+
+  it("chains multiple operations into prepared transactions in order", async () => {
+    const { client, getAccount, prepare } = stubbedClient();
+
+    const xdrs = await client
+      .transaction(source)
+      .listAsset(sac)
+      .postReserve(reserve)
+      .disputeReport(sac, 1_700_000_000n)
+      .build();
+
+    expect(xdrs).toHaveLength(3);
+    expect(getAccount).toHaveBeenCalledOnce();
+    expect(prepare).toHaveBeenCalledTimes(3);
+    expect(xdrs.map((x) => String(invocationOf(x).functionName))).toEqual([
+      "list_asset",
+      "post_reserve",
+      "dispute_report",
+    ]);
+    // One account read, consecutive sequence numbers, so the XDRs can be
+    // signed and submitted in array order.
+    const txs = xdrs.map(
+      (x) => TransactionBuilder.fromXDR(x, config.networkPassphrase) as Transaction,
+    );
+    expect(txs.map((tx) => tx.sequence)).toEqual(["42", "43", "44"]);
+    expect(txs.every((tx) => tx.source === source && tx.operations.length === 1)).toBe(true);
+  });
+
+  it("prepares a single chained operation like the prepare* shortcut", async () => {
+    const { client } = stubbedClient();
+    const [chained] = await client.transaction(source).listAsset(sac).build();
+    const direct = await client.prepareListAsset(source, sac);
+    expect(String(invocationOf(chained!).functionName)).toBe("list_asset");
+    expect(String(invocationOf(direct).functionName)).toBe("list_asset");
+  });
+
+  it("composes raw operations from the *Operation builders and addOperations", async () => {
+    const { client } = stubbedClient();
+    const reporter = Keypair.random().publicKey();
+    const builder = client
+      .transaction(source)
+      .addOperation(client.setReporterOperation(reporter, Role.Auditor, "Acme Audit LLP"))
+      .addOperations([client.revokeOperation(reporter)]);
+
+    expect(builder.operationCount).toBe(2);
+    expect(builder.operations).toHaveLength(2);
+    const xdrs = await builder.build({ fee: "5000" });
+    expect(xdrs.map((x) => String(invocationOf(x).functionName))).toEqual([
+      "set_reporter",
+      "revoke",
+    ]);
+    const tx = TransactionBuilder.fromXDR(xdrs[0]!, config.networkPassphrase) as Transaction;
+    expect(tx.fee).toBe("5000");
+  });
+
+  it("validates chained setReporter names before any RPC call", () => {
+    const { client, getAccount } = stubbedClient();
+    expect(() =>
+      client.transaction(source).setReporter(Keypair.random().publicKey(), Role.Auditor, ""),
+    ).toThrow(/64 bytes/);
+    expect(getAccount).not.toHaveBeenCalled();
+  });
+
+  it("refuses to build an empty chain or prepare an empty batch", async () => {
+    const { client, getAccount } = stubbedClient();
+    await expect(client.transaction(source).build()).rejects.toThrow(/no operations/);
+    await expect(client.prepareBatch(source, [])).rejects.toThrow(/no operations/);
+    expect(getAccount).not.toHaveBeenCalled();
+  });
+
+  it("names the failing operation when preparing a batch fails partway", async () => {
+    const { client, prepare } = stubbedClient();
+    prepare
+      .mockImplementationOnce(async (tx) => tx as Transaction)
+      .mockRejectedValueOnce(new Error("simulation failed: Error(Contract, #5)"));
+
+    const err = await client
+      .transaction(source)
+      .listAsset(sac)
+      .postReserve(reserve)
+      .build()
+      .catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ContractCallError);
+    expect(String(err)).toContain("operation 2 of 2");
+    expect(String(err)).toContain("Error(Contract, #5)");
   });
 });
 
@@ -802,5 +929,99 @@ describe("asset metadata helpers", () => {
       isMissingFunctionError(new ContractCallError("asset_metadata", "Error(Contract, #3)")),
     ).toBe(false);
     expect(isMissingFunctionError(new Error("non-existent contract function"))).toBe(false);
+  });
+});
+
+describe("RPC retries", () => {
+  it("retries a transient simulation failure", async () => {
+    const client = new PlimsollContracts(config, { retries: 2, initialDelayMs: 0 });
+    const simulate = vi
+      .spyOn(client.server, "simulateTransaction")
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce(simSuccess(nativeToScVal(true)));
+
+    await expect(client.isCovered(sac, 10_000, 3_600, Tier.AuditorSigned)).resolves.toBe(true);
+    expect(simulate).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a contract simulation error", async () => {
+    const client = new PlimsollContracts(config, { retries: 3, initialDelayMs: 0 });
+    const simulate = vi
+      .spyOn(client.server, "simulateTransaction")
+      .mockResolvedValue(simError("Error(Contract, #3)"));
+
+    await expect(client.getAsset(sac)).rejects.toBeInstanceOf(ContractCallError);
+    expect(simulate).toHaveBeenCalledOnce();
+  });
+
+  it("honours retries: 0", async () => {
+    const client = new PlimsollContracts(config, { retries: 0 });
+    const simulate = vi
+      .spyOn(client.server, "simulateTransaction")
+      .mockRejectedValue(new TypeError("fetch failed"));
+
+    await expect(client.getAsset(sac)).rejects.toBeInstanceOf(TypeError);
+    expect(simulate).toHaveBeenCalledOnce();
+  });
+
+  it("retries getAccount before preparing a transaction", async () => {
+    const client = new PlimsollContracts(config, { retries: 1, initialDelayMs: 0 });
+    const source = Keypair.random().publicKey();
+    const getAccount = vi
+      .spyOn(client.server, "getAccount")
+      .mockRejectedValueOnce(new Error("socket hang up"))
+      .mockResolvedValue(new Account(source, "1"));
+    vi.spyOn(client.server, "prepareTransaction").mockImplementation(async (tx) => tx as never);
+
+    await expect(client.prepareListAsset(source, sac)).resolves.toEqual(expect.any(String));
+    expect(getAccount).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries prepareTransaction on a transient failure", async () => {
+    const client = new PlimsollContracts(config, { retries: 1, initialDelayMs: 0 });
+    const source = Keypair.random().publicKey();
+    vi.spyOn(client.server, "getAccount").mockResolvedValue(new Account(source, "1"));
+    const prepare = vi
+      .spyOn(client.server, "prepareTransaction")
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockImplementation(async (tx) => tx as never);
+
+    await expect(client.prepareListAsset(source, sac)).resolves.toEqual(expect.any(String));
+    expect(prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the configured backoff for submit retries", async () => {
+    const client = new PlimsollContracts(config);
+    const send = vi
+      .spyOn(client.server, "sendTransaction")
+      .mockResolvedValue(sent("TRY_AGAIN_LATER"));
+    const onRetry = vi.fn();
+
+    await expect(
+      client.submit(signedXdr(), {
+        retries: 2,
+        initialDelayMs: 1,
+        backoffFactor: 3,
+        onRetry,
+      }),
+    ).rejects.toBeInstanceOf(ContractCallError);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(onRetry.mock.calls.map(([info]) => info.delayMs)).toEqual([1, 3]);
+  });
+
+  it("keeps submit retries configurable through retryDelayMs", async () => {
+    const client = new PlimsollContracts(config);
+    const send = vi
+      .spyOn(client.server, "sendTransaction")
+      .mockResolvedValueOnce(sent("TRY_AGAIN_LATER"))
+      .mockResolvedValueOnce(sent("PENDING"));
+    vi.spyOn(client.server, "pollTransaction").mockResolvedValue(
+      polled(rpc.Api.GetTransactionStatus.SUCCESS),
+    );
+
+    await expect(client.submit(signedXdr(), { retries: 1, retryDelayMs: 0 })).resolves.toBe(
+      "ab".repeat(32),
+    );
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });

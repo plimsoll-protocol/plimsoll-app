@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { bpsToPercent, shortAddress } from "@plimsoll/sdk";
 import type { CoverageStatus } from "@plimsoll/sdk";
-import { Skeleton, StatusPill, nowSecs, statusOf } from "@/components/ui";
+import { Skeleton, StatusDot, StatusPill, nowSecs, statusOf } from "@/components/ui";
 import type { AssetView } from "@/lib/data";
 import { loadAsset } from "@/lib/data";
 import { MAX_WIDGET_ASSETS, parseWidgetAssets } from "@/lib/widget";
@@ -156,6 +156,7 @@ function WidgetAsset({ row, now }: { row: WidgetRow; now: number }) {
     <a className="coverage-widget-card" href={`/asset/?sac=${encodeURIComponent(row.sac)}`}>
       <div className="spread coverage-widget-card-head">
         <strong className="coverage-widget-code">{name}</strong>
+        <StatusDot status={status} />
         <StatusPill status={status} />
       </div>
       <div className="coverage-widget-ratio">{ratio}</div>

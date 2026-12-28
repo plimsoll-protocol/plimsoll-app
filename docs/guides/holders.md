@@ -24,6 +24,14 @@ On the asset page:
 * **How supply was counted** shows the six buckets. When the indexer is
   connected, the page also checks that they hash to the on-chain value.
 
+## Watch an asset
+
+Select **Watch** on an asset page to save it to this browser's local watchlist.
+Allow browser notifications when prompted. While that asset page is open, a
+notification is sent when a refreshed coverage reading moves from a non-under
+status to under-backed. The watchlist is stored only in this browser; it does
+not send background notifications after the app is closed.
+
 ## What a reading does not tell you
 
 A reading is only as good as its signer. An issuer can post a false

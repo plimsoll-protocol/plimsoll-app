@@ -38,18 +38,12 @@ export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?
   const activePoint = active ? data[active.index] : undefined;
 
   useEffect(() => {
+    if (image) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const width = canvas.parentElement?.clientWidth || 600;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    ctx.scale(dpr, dpr);
+    if (!canvas || data.length === 0) return;
+    const setup = setupCanvas(canvas, height);
+    if (!setup) return;
+    const { ctx, width } = setup;
 
     const padding = BAR_PAD;
     const chartWidth = width - padding.left - padding.right;
@@ -77,7 +71,6 @@ export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?
       const x = padding.left + i * slot + slot / 2;
       const barHeight = (d.value / maxValue) * chartHeight;
       const y = padding.top + chartHeight - barHeight;
-
       const gradient = ctx.createLinearGradient(0, y, 0, y + barHeight);
       gradient.addColorStop(0, cssVar("--sea", "#1d4e73"));
       gradient.addColorStop(1, cssVar("--sea-bg", "#e5eef5"));
@@ -97,7 +90,7 @@ export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?
     ctx.beginPath();
     ctx.moveTo(padding.left, padding.top);
     ctx.lineTo(padding.left, padding.top + chartHeight);
-    ctx.lineTo(width - padding.right, padding.top + chartHeight);
+    ctx.lineTo(padding.left + chartWidth, padding.top + chartHeight);
     ctx.stroke();
   }, [data, height, activeIndex]);
 
@@ -177,9 +170,13 @@ export function ChartBar({ data, height = 280 }: { data: BarDataPoint[]; height?
 export function ChartPie({
   data,
   height = 280,
+  ariaLabel = "Pie chart of tier distribution",
+  image,
 }: {
   data: { label: string; value: number; color: string }[];
   height?: number;
+  ariaLabel?: string;
+  image?: ChartImageSource;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -190,18 +187,14 @@ export function ChartPie({
   const total = data.reduce((sum, d) => sum + d.value, 0);
 
   useEffect(() => {
+    if (image) return;
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const width = canvas.parentElement?.clientWidth || 600;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    ctx.scale(dpr, dpr);
+    if (!canvas || data.length === 0) return;
+    const total = data.reduce((sum, d) => sum + d.value, 0);
+    if (total <= 0) return;
+    const setup = setupCanvas(canvas, height);
+    if (!setup) return;
+    const { ctx, width } = setup;
 
     const radius = Math.min(width, height) / 2 - 40;
     const centerX = width / 2;
@@ -227,7 +220,7 @@ export function ChartPie({
       ctx.moveTo(centerX, centerY);
       ctx.arc(centerX, centerY, sliceRadius, startAngle, endAngle);
       ctx.closePath();
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = cssColor(d.color);
       ctx.fill();
 
       const midAngle = startAngle + sliceAngle / 2;
@@ -242,13 +235,13 @@ export function ChartPie({
 
     const legendY = centerY + radius + 20;
     const legendX = centerX - data.length * 60;
-    ctx.font = "11px var(--sans)";
+    ctx.font = `11px ${cssVar("--sans", "sans-serif")}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
 
     data.forEach((d, i) => {
       const x = legendX + i * 120;
-      ctx.fillStyle = d.color;
+      ctx.fillStyle = cssColor(d.color);
       ctx.fillRect(x, legendY - 6, 12, 12);
       ctx.fillStyle = cssVar("--ink-2", "#44515f");
       ctx.fillText(`${d.label} (${d.value})`, x + 18, legendY);

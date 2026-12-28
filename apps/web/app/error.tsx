@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { logger } from "@/lib/logger";
 
 export default function ErrorPage({
@@ -15,6 +16,7 @@ export default function ErrorPage({
 
   useEffect(() => {
     logger.error("Page render failed", error);
+    Sentry.captureException(error);
     heading.current?.focus();
   }, [error]);
 
