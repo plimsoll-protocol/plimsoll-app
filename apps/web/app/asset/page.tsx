@@ -43,9 +43,12 @@ import {
   type DisputedReportDetails,
   type HashVerificationState,
 } from "@/components/ui";
+import { CoverageHeatmap } from "@/components/CoverageHeatmap";
 import { LiveUpdates } from "@/components/LiveUpdates";
+import { StickyAssetSummary } from "@/components/StickyAssetSummary";
 import { CsvExportButton } from "@/components/CsvExportButton";
 import { assetFromSearch } from "@/lib/asset-query";
+import { buildHeatmap, type HeatmapReport } from "@/lib/heatmap";
 import { AssetTitleManager, formatAssetTitle } from "@/lib/asset-title";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { connectWallet, signXdr } from "@/lib/wallet";
@@ -142,6 +145,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
   const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
   const [history, setHistory] = useState<HistoryPoint[] | null>(null);
+  const [heatmapReports, setHeatmapReports] = useState<HeatmapReport[] | null>(null);
   const [disputeReport, setDisputeReport] = useState<DisputedReportDetails | null>(null);
   const [disputeSubmitting, setDisputeSubmitting] = useState(false);
   const [disputeError, setDisputeError] = useState<string | null>(null);
@@ -181,11 +185,18 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
 
   useEffect(() => {
     if (!sac || !indexer) return;
-    Promise.all([indexer.reportHistory(sac, 60), indexer.supplyHistory(sac, 1)])
+    Promise.all([indexer.reportHistory(sac, 500), indexer.supplyHistory(sac, 1)])
       .then(([reports, supplies]) => {
+        setHeatmapReports(
+          reports.map((r) => ({
+            asOf: Math.floor(new Date(r.as_of).getTime() / 1000),
+            amount: BigInt(r.amount),
+          })),
+        );
         const latestSupply = BigInt(supplies[0]?.amount ?? "0");
         if (latestSupply === 0n || reports.length === 0) return;
         const pts: HistoryPoint[] = reports
+          .slice(-60)
           .map((r) => {
             const t = Math.floor(new Date(r.posted_at).getTime() / 1000);
             const reserves = BigInt(r.amount);
@@ -424,6 +435,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
         </div>
       </div>
 
+      <StickyAssetSummary code={asset.code} bps={c?.bps} status={status} tier={c?.tier} />
       <TabNav tabs={tabNames} active={activeTab} onTabChange={setTab} />
 
       <section className="card mt" aria-labelledby="coverage-h">
@@ -640,6 +652,22 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
             Reserve coverage ratio from the last {history.length} reports. Timestamps are UTC.
           </p>
           <HistoryChart points={history} />
+        </section>
+      ) : null}
+      {heatmapReports !== null ? (
+        <section className="mt" aria-labelledby="heatmap-h">
+          <h2 id="heatmap-h">Coverage calendar</h2>
+          <p className="sub">
+            Daily coverage over the last 52 weeks (UTC). The colour shows the coverage level for
+            each day.
+          </p>
+          {heatmapReports.length > 0 ? (
+            <CoverageHeatmap days={buildHeatmap(heatmapReports, asset.supply?.amount, now)} />
+          ) : (
+            <p className="notice notice-info">
+              No reserve reports yet, so there is no coverage calendar to show.
+            </p>
+          )}
         </section>
       ) : null}
 

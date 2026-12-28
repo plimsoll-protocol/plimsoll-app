@@ -26,6 +26,7 @@ const APP_DIR = join(WEB_ROOT, "app");
 
 /** Routes intentionally not linked from site navigation, and why. */
 const EXCLUDED: Record<string, string> = {
+  "/admin/": "operator-only diagnostics page, opened directly by maintainers",
   "/badge/": "embed endpoint loaded by the badge snippet generated on the asset page",
   "/widget/": "embed endpoint loaded in third-party pages, without site chrome",
   "/admin/": "read-only contract admin view, not part of public site navigation",

@@ -283,8 +283,39 @@ p {
 
 /* header */
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
+}
+.site-header[data-scrolled="true"] {
+  box-shadow: var(--shadow-sm);
+}
+.asset-summary-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+.header-asset-summary {
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.header-asset-summary .wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 34px;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  flex-wrap: wrap;
+}
+.header-summary-code {
+  font-weight: 700;
+}
+.header-summary-ratio {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 .site-header .wrap {
   display: flex;
@@ -2164,6 +2195,103 @@ button.filter-toggle {
 }
 .filter-panel[hidden] {
   display: none;
+}
+
+/* about page screenshot (components/AppImage.tsx) */
+.about-figure {
+  margin: var(--space-6) 0;
+}
+.about-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.about-figure figcaption {
+  margin-top: var(--space-2);
+}
+
+/* coverage heatmap (components/CoverageHeatmap.tsx) */
+.coverage-heatmap {
+  margin: var(--space-4) 0 0;
+}
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.heatmap-grid {
+  border-collapse: separate;
+  border-spacing: 3px;
+  width: auto;
+  min-width: max-content;
+}
+.heatmap-grid th,
+.heatmap-grid td {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.heatmap-week-label {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+}
+.heatmap-day-label {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: right;
+  padding-right: 6px !important;
+}
+.heatmap-cell {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  vertical-align: middle;
+}
+.heatmap-covered {
+  background: var(--ok);
+}
+.heatmap-under {
+  background: var(--bad);
+}
+.heatmap-stale {
+  background: var(--warn);
+}
+.heatmap-unknown {
+  background: var(--muted-bg);
+  border-color: var(--line);
+}
+.heatmap-future,
+.heatmap-empty {
+  background: transparent;
+  border-color: transparent;
+}
+.heatmap-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+}
+.heatmap-legend {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+@media (max-width: 480px) {
+  .heatmap-cell {
+    width: 10px;
+    height: 10px;
+  }
 }
 
 /* Mobile-first audit (#223): 360px phones must not scroll sideways, zoom on

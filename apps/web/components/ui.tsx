@@ -189,6 +189,10 @@ const STATUS_TEXT: Record<CoverageStatus, string> = {
   unknown: "No data",
 };
 
+export function statusLabel(status: CoverageStatus): string {
+  return STATUS_TEXT[status];
+}
+
 export function statusExplanation(status: CoverageStatus): string {
   const minimum = bpsToPercent(DEFAULT_MIN_BPS) ?? "100%";
   const maxAge = `${DEFAULT_MAX_AGE_SECONDS / 86_400} days`;

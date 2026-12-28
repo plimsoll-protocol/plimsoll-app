@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { NOTHING_OWED_BPS, ago, shortAddress, type IndexerReporter } from "@plimsoll/sdk";
+import { AnchorDisplay } from "@/components/AnchorDisplay";
 import { CopyButton, Skeleton, TierPill, nowSecs, ratioText } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
 import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from "@/lib/data";
