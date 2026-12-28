@@ -55,6 +55,7 @@ test.describe("responsive layouts", () => {
         const nav = page.locator(".nav");
 
         if (breakpoint.width <= 760) {
+          // Phones: the header nav is behind the menu button.
           await expect(navToggle).toBeVisible();
           await expect(nav).toBeHidden();
 
@@ -62,9 +63,16 @@ test.describe("responsive layouts", () => {
           await expect(nav).toBeVisible();
           await navToggle.click();
           await expect(nav).toBeHidden();
-        } else {
+        } else if (breakpoint.width < 960) {
+          // Tablets: the header nav is laid out in full, no menu button.
           await expect(navToggle).toBeHidden();
           await expect(nav).toBeVisible();
+        } else {
+          // From 960px the sidebar is the navigation (#374), and globals.css
+          // hides the header nav and its toggle so the two do not duplicate.
+          await expect(navToggle).toBeHidden();
+          await expect(nav).toBeHidden();
+          await expect(page.locator(".sidebar")).toBeVisible();
         }
       });
     }
