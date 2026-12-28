@@ -125,13 +125,14 @@ export function updatedAt(iso: string | undefined): { iso: string; epoch: number
 }
 
 /** Orderings offered by the reporter directory. */
-export type ReporterSort = "name" | "recent";
+export type ReporterSort = "name" | "recent" | "reputation";
 
-export const REPORTER_SORTS: readonly ReporterSort[] = ["name", "recent"];
+export const REPORTER_SORTS: readonly ReporterSort[] = ["name", "recent", "reputation"];
 
 export const SORT_LABELS: Record<ReporterSort, string> = {
   name: "Name (A–Z)",
   recent: "Recently updated",
+  reputation: "Highest reputation",
 };
 
 /** The search text and the order chosen in the filter panel. */
@@ -186,6 +187,10 @@ export function filterReporters(
   filter: ReporterFilter,
 ): IndexerReporter[] {
   const out = list.filter((reporter) => matchesReporterQuery(reporter, filter.query));
+  // Reputation reads best-first, and sortReporters already puts unscored
+  // reporters last and breaks ties by name, so the panel reuses it rather
+  // than growing a second comparator for the same column.
+  if (filter.sort === "reputation") return sortReporters(out, "reputation", "desc");
   out.sort((a, b) =>
     filter.sort === "recent" ? updatedEpoch(b) - updatedEpoch(a) || byName(a, b) : byName(a, b),
   );

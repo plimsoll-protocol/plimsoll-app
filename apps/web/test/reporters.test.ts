@@ -6,6 +6,7 @@ import {
   REPORTER_ROLES,
   REPORTER_SORTS,
   ROLE_HEADINGS,
+  SORT_LABELS,
   activeFilterCount,
   filterReporters,
   groupReporters,
@@ -81,6 +82,37 @@ describe("filterReporters", () => {
       "Bob",
       "Carol",
     ]);
+  });
+
+  it("sorts by reputation best first, with unscored reporters last", () => {
+    const scored = [
+      reporter({ address: "GA", name: "Alice", reputation: 40 }),
+      reporter({ address: "GB", name: "Bob", reputation: 90 }),
+      reporter({ address: "GC", name: "Cara" }),
+      reporter({ address: "GD", name: "Dan", reputation: 40 }),
+    ];
+    expect(
+      filterReporters(scored, { query: "", sort: "reputation" }).map((r) => r.address),
+    ).toEqual(["GB", "GA", "GD", "GC"]);
+  });
+
+  it("applies the search before the reputation order", () => {
+    const scored = [
+      reporter({ address: "GA", name: "Alice", reputation: 10 }),
+      reporter({ address: "GB", name: "Alastair", reputation: 90 }),
+      reporter({ address: "GC", name: "Bob", reputation: 50 }),
+    ];
+    expect(
+      filterReporters(scored, { query: "al", sort: "reputation" }).map((r) => r.address),
+    ).toEqual(["GB", "GA"]);
+  });
+
+  it("counts a reputation sort as an active filter", () => {
+    expect(activeFilterCount({ query: "", sort: "reputation" })).toBe(1);
+  });
+
+  it("keeps reputation a known sort when read back from a select", () => {
+    expect(parseReporterSort("reputation")).toBe("reputation");
   });
 
   it("filters by a name fragment and leaves the input untouched", () => {
@@ -216,8 +248,14 @@ describe("parseReporterSort", () => {
 });
 
 describe("REPORTER_SORTS", () => {
-  it("contains only the two supported orders", () => {
-    expect(REPORTER_SORTS).toEqual(["name", "recent"]);
+  it("contains the three supported orders", () => {
+    expect(REPORTER_SORTS).toEqual(["name", "recent", "reputation"]);
+  });
+
+  it("has a label for every order", () => {
+    for (const sort of REPORTER_SORTS) {
+      expect(SORT_LABELS[sort]).toBeTruthy();
+    }
   });
 });
 

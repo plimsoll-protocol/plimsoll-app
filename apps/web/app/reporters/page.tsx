@@ -19,8 +19,8 @@ import {
   groupReporters,
   parseReporterSort,
   readFilterPanelOpen,
-  reputationOf,
   reputationText,
+  sortReporters,
   updatedAt,
   writeFilterPanelOpen,
   defaultFilterPanelOpen,
@@ -34,6 +34,13 @@ import { RefreshControls } from "@/components/RefreshControls";
 import { useVirtualWindow } from "@/components/virtualization";
 
 type InTableSort = "name" | "stake" | "reports" | "disputes" | "reputation" | "updated";
+
+/** Ascending name tie-break, so equal rows keep a stable order. */
+function byNameAsc(a: IndexerReporter, b: IndexerReporter): number {
+  return (
+    a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.address.localeCompare(b.address)
+  );
+}
 
 function formatStake(stroops: string | undefined): string {
   if (stroops === undefined) return "—";
@@ -112,35 +119,38 @@ function ReporterTable({ group, now }: { group: ReporterGroup; now: number }) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
     } else {
       setSortKey(key);
-      setSortDir(key === "updated" ? "desc" : "asc");
+      // Columns where "most" is the interesting end open descending: the
+      // newest update, the biggest stake, the strongest reputation. Name opens
+      // A-Z. Clicking the same header again flips it, as above.
+      const descendingFirst: readonly InTableSort[] = [
+        "updated",
+        "stake",
+        "reports",
+        "disputes",
+        "reputation",
+      ];
+      setSortDir(descendingFirst.includes(key) ? "desc" : "asc");
     }
   };
 
-  const rows = [...group.reporters].sort((a, b) => {
-    const sign = sortDir === "asc" ? 1 : -1;
-    if (sortKey === "stake") {
-      return Number(BigInt(a.stake ?? "0") - BigInt(b.stake ?? "0")) * sign;
-    }
-    if (sortKey === "reports") return ((a.reports ?? 0) - (b.reports ?? 0)) * sign;
-    if (sortKey === "disputes") return ((a.disputes ?? 0) - (b.disputes ?? 0)) * sign;
-    if (sortKey === "reputation") {
-      const ra = reputationOf(a);
-      const rb = reputationOf(b);
-      if (ra !== rb) {
-        if (ra === null) return 1;
-        if (rb === null) return -1;
-        return (ra - rb) * sign;
-      }
-    }
-    if (sortKey === "updated") {
-      const at = (r: IndexerReporter) => updatedAt(r.updated_at)?.epoch ?? 0;
-      return (at(a) - at(b)) * sign;
-    }
-    return (
-      a.name.toLowerCase().localeCompare(b.name.toLowerCase()) * sign ||
-      a.address.localeCompare(b.address) * sign
-    );
-  });
+  // Name and reputation go through sortReporters, the same helper the filter
+  // panel uses: it keeps unscored reporters last in either direction and
+  // always breaks ties by name ascending, so flipping the direction does not
+  // reshuffle rows that share a score. The numeric columns below have no such
+  // subtlety and sort inline.
+  const rows =
+    sortKey === "name" || sortKey === "reputation"
+      ? sortReporters(group.reporters, sortKey, sortDir)
+      : [...group.reporters].sort((a, b) => {
+          const sign = sortDir === "asc" ? 1 : -1;
+          if (sortKey === "stake") {
+            return Number(BigInt(a.stake ?? "0") - BigInt(b.stake ?? "0")) * sign;
+          }
+          if (sortKey === "reports") return ((a.reports ?? 0) - (b.reports ?? 0)) * sign;
+          if (sortKey === "disputes") return ((a.disputes ?? 0) - (b.disputes ?? 0)) * sign;
+          const at = (r: IndexerReporter) => updatedAt(r.updated_at)?.epoch ?? 0;
+          return at(a) - at(b) ? (at(a) - at(b)) * sign : byNameAsc(a, b);
+        });
   const {
     ref: virtualRef,
     range: virtualRange,
