@@ -19,6 +19,7 @@ import {
   subscribeCoverageEvents,
   tierLabel,
   type IndexerReconcileStatus,
+  type IndexerContractVersions,
   type SupplyBreakdown,
   type TomlCheck,
 } from "@plimsoll/sdk";
@@ -151,6 +152,10 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
   const [intervalValue, setIntervalValue] = useRefreshIntervalSetting();
   const [history, setHistory] = useState<HistoryPoint[] | null>(null);
   const [heatmapReports, setHeatmapReports] = useState<HeatmapReport[] | null>(null);
+  const [contractHistory, setContractHistory] = useState<
+    { ledger: IndexerContractVersions; registry: IndexerContractVersions } | null | undefined
+  >(indexer ? undefined : null);
+  const [contractHistoryError, setContractHistoryError] = useState<string | null>(null);
   const [disputeReport, setDisputeReport] = useState<DisputedReportDetails | null>(null);
   const [disputeSubmitting, setDisputeSubmitting] = useState(false);
   const [disputeError, setDisputeError] = useState<string | null>(null);
@@ -164,6 +169,33 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
   const [activeTab, setActiveTab] = useState(
     tabNames[tabKey as keyof typeof tabNames] || tabNames.reports,
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!indexer) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void Promise.all([
+      indexer.contractVersions(config.network.coverageLedgerId),
+      indexer.contractVersions(config.network.reporterRegistryId),
+    ])
+      .then(([ledger, registry]) => {
+        if (!cancelled) setContractHistory({ ledger, registry });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        logger.warn("Could not load contract upgrade history", err);
+        setContractHistory(null);
+        setContractHistoryError(err instanceof Error ? err.message : String(err));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleConfirmDispute = async () => {
     if (!disputeReport) return;
@@ -659,6 +691,7 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
       ) : null}
 
       <ReconcileSection sac={asset.sac} />
+      <ContractUpgradeSection history={contractHistory} error={contractHistoryError} />
       {history && history.length > 1 ? (
         <section className="mt" aria-labelledby="history-h">
           <h2 id="history-h">Coverage history</h2>
@@ -692,6 +725,92 @@ function AssetContent({ query, tab }: { query: ReturnType<typeof assetFromSearch
         <EmbedBadge sac={asset.sac} />
       </div>
     </>
+  );
+}
+
+function ContractUpgradeSection({
+  history,
+  error,
+}: {
+  history:
+    { ledger: IndexerContractVersions; registry: IndexerContractVersions } | null | undefined;
+  error: string | null;
+}) {
+  return (
+    <details className="card mt">
+      <summary>Contract upgrades</summary>
+      <p className="sub">
+        The code history for the coverage ledger and reporter registry, as recorded by the indexer.
+      </p>
+      {history === undefined ? (
+        <p className="sub" aria-busy="true">
+          Loading contract versions…
+        </p>
+      ) : null}
+      {history === null && error ? (
+        <p className="notice notice-bad" role="alert">
+          Could not load contract versions: {error}
+        </p>
+      ) : null}
+      {history === null && !error ? (
+        <p className="notice notice-info">
+          Contract version history needs the Plimsoll indexer. Configure
+          <code> NEXT_PUBLIC_INDEXER_URL</code> and rebuild the site to show it here.
+        </p>
+      ) : null}
+      {history ? (
+        <>
+          <ContractCodeHistory label="Coverage ledger" versions={history.ledger} />
+          <ContractCodeHistory label="Reporter registry" versions={history.registry} />
+        </>
+      ) : null}
+    </details>
+  );
+}
+
+function ContractCodeHistory({
+  label,
+  versions,
+}: {
+  label: string;
+  versions: IndexerContractVersions;
+}) {
+  const epochs = [...versions.epochs];
+  if (versions.current && epochs.at(-1)?.wasm_hash !== versions.current.wasm_hash) {
+    epochs.push(versions.current);
+  }
+
+  return (
+    <section className="mt" aria-label={`${label} code history`}>
+      <h3>{label}</h3>
+      <p className="sub mono">{versions.contract}</p>
+      {epochs.length === 0 ? (
+        <p className="notice notice-info">No contract versions have been indexed yet.</p>
+      ) : (
+        <ol>
+          {epochs.map((epoch) => (
+            <li key={`${epoch.ledger}-${epoch.wasm_hash}`}>
+              <a
+                className="mono"
+                href={explorer.contract(epoch.wasm_hash)}
+                target="_blank"
+                rel={EXTERNAL_REL}
+              >
+                {epoch.wasm_hash}
+              </a>
+              <div className="sub">
+                {epoch.source === "event" ? "Upgrade executed" : "Live code observed"} at ledger{" "}
+                {epoch.ledger}
+                {epoch.version === null ? "" : ` · protocol version ${epoch.version}`}
+              </div>
+              <time className="sub" dateTime={epoch.observed_at}>
+                {epoch.observed_at}
+              </time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 

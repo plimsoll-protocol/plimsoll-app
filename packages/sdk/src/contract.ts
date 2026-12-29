@@ -635,6 +635,40 @@ export class PlimsollContracts extends ContractClient {
   }
 
   /**
+   * Read the issuer-appointed delegate for a listed asset.
+   *
+   * @param sac The asset's Stellar Asset Contract address.
+   * @returns The delegate address, or `null` when the issuer has not appointed one.
+   */
+  async getIssuerDelegate(sac: string): Promise<string | null> {
+    const value = await this.read(this.ledger, "get_issuer_delegate", [addr(sac)]);
+    return value == null ? null : String(value);
+  }
+
+  /**
+   * Read a pending administrator handover for one of this network's Plimsoll contracts.
+   *
+   * Current Plimsoll contracts require both the current and new administrator to
+   * authorize `transfer_admin` in the same transaction, so a handover cannot be
+   * pending and this method returns `null`.
+   *
+   * @param contractAddress Coverage ledger or reporter registry address.
+   * @returns `null`, because current Plimsoll contracts do not stage admin transfers.
+   * @throws {RangeError} If `contractAddress` is not this client's ledger or registry.
+   */
+  async getPendingAdminTransfer(contractAddress: string): Promise<string | null> {
+    if (
+      contractAddress !== this.ledger.contractId() &&
+      contractAddress !== this.registry.contractId()
+    ) {
+      throw new RangeError(
+        "contractAddress must be this client's coverage ledger or reporter registry",
+      );
+    }
+    return null;
+  }
+
+  /**
    * Share of total coverage, in percent, that a reporter has contributed to an asset.
    *
    * Reads every report for the asset, sums the reserves each report carries, and
@@ -838,6 +872,25 @@ export class PlimsollContracts extends ContractClient {
   setReporterOperation(reporter: string, role: Role, name: string): xdr.Operation {
     assertReporterName(name);
     return this.registry.call("set_reporter", addr(reporter), u32(role), str(name));
+  }
+
+  /** The `set_issuer_delegate` operation; pass `null` to revoke the current delegate. */
+  setIssuerDelegateOperation(sac: string, delegate: string | null): xdr.Operation {
+    return this.ledger.call(
+      "set_issuer_delegate",
+      addr(sac),
+      delegate === null ? nativeToScVal(null) : addr(delegate),
+    );
+  }
+
+  /** Prepare an issuer-delegate appointment or revocation for the asset's issuer. */
+  async prepareSetIssuerDelegate(
+    issuer: string,
+    sac: string,
+    delegate: string | null,
+    opts?: PrepareOptions,
+  ): Promise<string> {
+    return this.prepare(issuer, this.setIssuerDelegateOperation(sac, delegate), opts);
   }
 
   async prepareSetReporter(

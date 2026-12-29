@@ -13,12 +13,20 @@ import {
   ratioText,
 } from "@/components/ui";
 import { EXTERNAL_REL, config, explorer } from "@/lib/config";
-import { indexer, loadReporterAssets, loadReporters, type ReporterAssets } from "@/lib/data";
+import {
+  getContracts,
+  indexer,
+  loadReporterAssets,
+  loadReporters,
+  type ReporterAssets,
+} from "@/lib/data";
 import { isReporterRole } from "@/lib/reporters";
 import { paginate, reporterAnalyticsHref, reporterFromSearch } from "@/lib/reporter-profile";
 import { AnchorDisplay } from "@/components/AnchorDisplay";
 import { DecayChart, type DecayPoint } from "@/components/DecayChart";
 import { logger } from "@/lib/logger";
+import { failTxToast, stageTxToast, startTxToast, succeedTxToast } from "@/lib/tx-toast";
+import { connectWallet, signXdr } from "@/lib/wallet";
 
 export default function ReporterPage() {
   return (
@@ -143,6 +151,7 @@ function ReporterProfile({ address }: { address: string }) {
         </a>
       </p>
       <AnchorDisplay name={entry?.name} />
+      <IssuerDelegationSection address={address} />
       {entry === null && !noIndexer ? (
         <p className="notice notice-info mt">
           This address is not an active entry in the reporter registry on {config.networkName}. It
@@ -333,5 +342,170 @@ function ReporterProfile({ address }: { address: string }) {
         <Link href="/about/">How reporters and tiers work</Link>
       </p>
     </>
+  );
+}
+
+interface IssuerDelegateAsset {
+  sac: string;
+  code: string;
+  delegate: string | null;
+}
+
+function IssuerDelegationSection({ address }: { address: string }) {
+  const [assets, setAssets] = useState<IssuerDelegateAsset[] | null | undefined>(
+    indexer ? undefined : null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [busySac, setBusySac] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!indexer) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void indexer
+      .listAssets()
+      .then(async (listed) => {
+        const issued = listed.filter((asset) => asset.issuer === address);
+        const contracts = await getContracts();
+        const delegates = await Promise.all(
+          issued.map(async (asset) => ({
+            sac: asset.sac,
+            code: asset.code,
+            delegate: await contracts.getIssuerDelegate(asset.sac),
+          })),
+        );
+        if (!cancelled) setAssets(delegates);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        logger.warn("Could not load issuer delegation", err);
+        setAssets([]);
+        setError(err instanceof Error ? err.message : String(err));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+
+  const updateDelegate = async (asset: IssuerDelegateAsset, delegate: string | null) => {
+    const title = delegate ? "Set issuer delegate" : "Revoke issuer delegate";
+    const toastId = startTxToast(title);
+    setBusySac(asset.sac);
+    try {
+      const source = await connectWallet();
+      if (source !== address) {
+        throw new Error("Connect the issuer wallet shown on this profile to manage its delegates.");
+      }
+      const contracts = await getContracts();
+      const prepared = await contracts.prepareSetIssuerDelegate(source, asset.sac, delegate);
+      stageTxToast(toastId, "signing");
+      const signed = await signXdr(prepared, source);
+      stageTxToast(toastId, "submitting");
+      const txHash = await contracts.submit(signed);
+      setAssets((current) =>
+        current?.map((row) => (row.sac === asset.sac ? { ...row, delegate } : row)),
+      );
+      setDrafts((current) => ({ ...current, [asset.sac]: delegate ?? "" }));
+      succeedTxToast(toastId, {
+        title: delegate ? "Issuer delegate set" : "Issuer delegate revoked",
+        message: `${asset.code} delegation updated.`,
+        txHash,
+      });
+    } catch (err) {
+      failTxToast(toastId, {
+        title: delegate ? "Could not set issuer delegate" : "Could not revoke issuer delegate",
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setBusySac(null);
+    }
+  };
+
+  if (assets === undefined && !error) {
+    return (
+      <section className="mt" aria-labelledby="issuer-delegation-h" aria-busy="true">
+        <h2 id="issuer-delegation-h">Issuer delegation</h2>
+        <Skeleton height={14} width="60%" />
+      </section>
+    );
+  }
+  if (assets === null) {
+    return (
+      <section className="mt" aria-labelledby="issuer-delegation-h">
+        <h2 id="issuer-delegation-h">Issuer delegation</h2>
+        <p className="notice notice-info">
+          The asset indexer is needed to find this issuer&apos;s listed assets and their delegates.
+        </p>
+      </section>
+    );
+  }
+  if (assets?.length === 0 && !error) return null;
+
+  return (
+    <section className="mt" aria-labelledby="issuer-delegation-h">
+      <h2 id="issuer-delegation-h">Issuer delegation</h2>
+      <p className="sub">
+        Issuer delegates are set separately for each listed asset. Only the asset issuer can
+        authorize a change.
+      </p>
+      {error ? (
+        <p className="notice notice-bad" role="alert">
+          Could not load issuer delegation: {error}
+        </p>
+      ) : null}
+      {assets?.map((asset) => (
+        <form
+          key={asset.sac}
+          className="card mt"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = drafts[asset.sac]?.trim() ?? "";
+            if (value) void updateDelegate(asset, value);
+          }}
+        >
+          <div className="spread" style={{ flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ margin: 0 }}>{asset.code}</h3>
+              <p className="sub" style={{ margin: "4px 0 0" }}>
+                Current delegate:{" "}
+                {asset.delegate ? <span className="mono">{asset.delegate}</span> : "None"}
+              </p>
+            </div>
+            <label className="stack" style={{ minWidth: "min(100%, 300px)" }}>
+              <span>Delegate address</span>
+              <input
+                type="text"
+                value={drafts[asset.sac] ?? ""}
+                onChange={(event) =>
+                  setDrafts((current) => ({ ...current, [asset.sac]: event.target.value }))
+                }
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={`${asset.code} delegate address`}
+              />
+            </label>
+          </div>
+          <div className="row mt">
+            <button type="submit" disabled={busySac !== null || !drafts[asset.sac]?.trim()}>
+              {busySac === asset.sac ? "Updating…" : "Set delegate"}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busySac !== null || asset.delegate === null}
+              onClick={() => void updateDelegate(asset, null)}
+            >
+              Revoke
+            </button>
+          </div>
+        </form>
+      ))}
+    </section>
   );
 }

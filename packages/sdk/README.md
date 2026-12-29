@@ -99,6 +99,16 @@ To preview a ratio without a contract call, `computeCoverageBps(reserves, supply
 returns it in basis points as a `bigint`, rounded down, and `0n` when the supply
 is zero.
 
+Issuer delegates are scoped to one listed asset. Read the current delegate
+with `getIssuerDelegate(sac)`, then use `prepareSetIssuerDelegate(issuer, sac,
+delegateAddress)` to appoint one or pass `null` in place of `delegateAddress`
+to revoke it. The issuer must be the transaction source.
+
+`getPendingAdminTransfer(contractAddress)` returns `null` for the configured
+coverage ledger or reporter registry. Their current `transfer_admin` operation
+requires both administrators to authorize the same transaction, so there is no
+pending handover state.
+
 ### Dry-run a transaction
 
 `plimsoll.simulate(xdrOrOperation)` runs Soroban simulation without signing or
@@ -196,6 +206,10 @@ for (const asset of await indexer.listAssets(Tier.IssuerSigned)) {
 `IndexerClient` takes an optional `fetch` implementation as its second
 argument. A non-2xx response throws `IndexerError`, which carries the HTTP
 `status`.
+
+`indexer.contractVersions(contractAddress)` reads the indexer's contract code
+history, including the wasm hash and observed ledger/time for each version.
+The endpoint is `GET /v1/contracts/{contract}/versions`.
 
 ### Walk every page
 

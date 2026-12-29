@@ -187,6 +187,26 @@ describe("PlimsollContracts reads", () => {
     await expect(client.ledgerAdmin()).resolves.toBe(admin);
     expect(simulate).toHaveBeenCalledTimes(2);
   });
+
+  it("reads an issuer delegate and returns null when none is set", async () => {
+    const client = new PlimsollContracts(config);
+    const delegate = Keypair.random().publicKey();
+    const simulate = vi
+      .spyOn(client.server, "simulateTransaction")
+      .mockResolvedValueOnce(simSuccess(nativeToScVal(delegate, { type: "address" })))
+      .mockResolvedValueOnce(simSuccess(xdr.ScVal.scvVoid()));
+
+    await expect(client.getIssuerDelegate(sac)).resolves.toBe(delegate);
+    await expect(client.getIssuerDelegate(sac)).resolves.toBeNull();
+    expect(simulate).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports no pending admin transfer for the ledger and registry only", async () => {
+    const client = new PlimsollContracts(config);
+    await expect(client.getPendingAdminTransfer(config.coverageLedgerId)).resolves.toBeNull();
+    await expect(client.getPendingAdminTransfer(config.reporterRegistryId)).resolves.toBeNull();
+    await expect(client.getPendingAdminTransfer(sac)).rejects.toThrow(RangeError);
+  });
 });
 
 describe("PlimsollContracts writes", () => {
@@ -260,6 +280,26 @@ describe("PlimsollContracts writes", () => {
     expect(String(call.functionName)).toBe("revoke");
     expect(call.args).toHaveLength(1);
     expect(scValToNative(call.args[0]!)).toBe(reporter);
+  });
+
+  it("encodes set_issuer_delegate with the issuer as source, including revocation", async () => {
+    const client = new PlimsollContracts(config);
+    const issuer = Keypair.random().publicKey();
+    const delegate = Keypair.random().publicKey();
+    vi.spyOn(client.server, "getAccount").mockResolvedValue(new Account(issuer, "1"));
+    vi.spyOn(client.server, "prepareTransaction").mockImplementation(async (tx) => tx as never);
+
+    const appointed = invocationOf(await client.prepareSetIssuerDelegate(issuer, sac, delegate));
+    expect(Address.fromScAddress(appointed.contractAddress).toString()).toBe(
+      config.coverageLedgerId,
+    );
+    expect(String(appointed.functionName)).toBe("set_issuer_delegate");
+    expect(scValToNative(appointed.args[0]!)).toBe(sac);
+    expect(scValToNative(appointed.args[1]!)).toBe(delegate);
+
+    const revoked = invocationOf(await client.prepareSetIssuerDelegate(issuer, sac, null));
+    expect(String(revoked.functionName)).toBe("set_issuer_delegate");
+    expect(scValToNative(revoked.args[1]!)).toBeNull();
   });
 
   it("encodes top_up_stake and reduce_stake with i128 stroops", async () => {

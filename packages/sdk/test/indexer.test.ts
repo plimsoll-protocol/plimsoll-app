@@ -13,6 +13,27 @@ const hanging: typeof fetch = (_url, init) =>
   });
 
 describe("IndexerClient options", () => {
+  it("contractVersions() reads the code history for a contract", async () => {
+    const versions = {
+      contract: "CCONTRACT",
+      contract_name: "coverage_ledger",
+      current: {
+        starts_after: "1-0",
+        wasm_hash: "ab".repeat(32),
+        version: 2,
+        source: "chain",
+        ledger: 42,
+        observed_at: "2026-01-02T03:04:05Z",
+      },
+      epochs: [],
+    };
+    const f = vi.fn(async () => json(versions));
+    const c = new IndexerClient("http://x/", f as unknown as typeof fetch);
+
+    await expect(c.contractVersions("CCONTRACT")).resolves.toEqual(versions);
+    expect((f.mock.calls[0] as unknown[])[0]).toBe("http://x/v1/contracts/CCONTRACT/versions");
+  });
+
   it("health() calls /healthz and returns typed health data", async () => {
     const f = vi.fn(async () => json({ status: "ok", ingested_to_ledger: 5034661 }));
     const c = new IndexerClient("http://x/", f as unknown as typeof fetch);

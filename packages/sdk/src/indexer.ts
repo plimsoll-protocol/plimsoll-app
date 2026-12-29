@@ -173,6 +173,24 @@ export interface IndexerNetwork {
   reporter_registry_id: string;
 }
 
+/** One period in which a Plimsoll contract ran a particular wasm build. */
+export interface IndexerCodeEpoch {
+  starts_after: string;
+  wasm_hash: string;
+  version: number | null;
+  source: "event" | "chain";
+  ledger: number;
+  observed_at: string;
+}
+
+/** The indexer's observed code history for one Plimsoll contract. */
+export interface IndexerContractVersions {
+  contract: string;
+  contract_name: "coverage_ledger" | "reporter_registry" | null;
+  current: IndexerCodeEpoch | null;
+  epochs: IndexerCodeEpoch[];
+}
+
 /**
  * A named group of assets whose combined coverage is surfaced as a single
  * card. Groups are defined by the indexer operator and may span multiple
@@ -513,6 +531,14 @@ export class IndexerClient {
 
   network(opts?: RequestOptions): Promise<IndexerNetwork> {
     return this.get(`/v1/network`, opts);
+  }
+
+  /**
+   * List the code epochs observed for a Plimsoll contract, oldest first.
+   * Requires an indexer that serves `GET /v1/contracts/{contract}/versions`.
+   */
+  contractVersions(contract: string, opts?: RequestOptions): Promise<IndexerContractVersions> {
+    return this.get(`/v1/contracts/${encodeURIComponent(contract)}/versions`, opts);
   }
 
   /** GET /healthz. */
