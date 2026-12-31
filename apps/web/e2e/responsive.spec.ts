@@ -78,3 +78,29 @@ test.describe("responsive layouts", () => {
     }
   }
 });
+
+test("asset card parts do not overlap or leave the card", async ({ page }) => {
+  await mockIndexer(page);
+  await page.goto("/");
+  const card = page.locator(".asset-card").first();
+  await expect(card.locator(".ratio")).toBeVisible();
+  const box = async (selector: string) => {
+    const b = await card.locator(selector).first().boundingBox();
+    if (!b) throw new Error(`${selector} has no box`);
+    return b;
+  };
+  const outer = await card.boundingBox();
+  if (!outer) throw new Error("card has no box");
+  const [code, ratio, status, menu] = [
+    await box(".asset-code"),
+    await box(".ratio"),
+    await box(".asset-card-status"),
+    await box(".quick-actions-trigger"),
+  ];
+  expect(ratio.y).toBeGreaterThanOrEqual(code.y + code.height);
+  expect(menu.y).toBeGreaterThanOrEqual(status.y + status.height);
+  for (const b of [code, ratio, status, menu]) {
+    expect(b.x + b.width).toBeLessThanOrEqual(outer.x + outer.width);
+    expect(b.y + b.height).toBeLessThanOrEqual(outer.y + outer.height);
+  }
+});
