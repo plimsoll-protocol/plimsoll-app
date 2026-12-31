@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCRIPT_HASHES_TOKEN, buildCsp, originOf } from "../lib/csp";
+import { CSP_TEMPLATE_META, SCRIPT_HASHES_TOKEN, buildCsp, originOf } from "../lib/csp";
 import {
   CACHE_TTL_MS,
   assetsFromSearch,
@@ -92,7 +92,7 @@ describe("buildCsp", () => {
 });
 
 describe("inline script hashes", () => {
-  const html = `<head><meta content="a ${TOKEN}"></head>
+  const html = `<head><meta name="${CSP_TEMPLATE_META}" content="a &#x27;self&#x27; ${TOKEN}"/></head>
     <script src="/_next/a.js"></script>
     <script>self.__next_f=[]</script>
     <script id="x">self.__next_f.push([1,"y"])</script>
@@ -104,10 +104,24 @@ describe("inline script hashes", () => {
     expect(h.every((x: string) => /^'sha256-[A-Za-z0-9+/]{43}='$/.test(x))).toBe(true);
   });
 
-  it("replaces the token with the hashes", () => {
-    const out = applyHashes(html);
-    expect(out).not.toContain(TOKEN);
-    expect(out).toContain("content=\"a 'sha256-");
+  const enforced = (page: string) =>
+    /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(page)?.[1] ?? "";
+
+  it("inserts an enforced tag holding the hashes", () => {
+    const policy = enforced(applyHashes(html));
+    expect(policy).toContain("a &#x27;self&#x27; 'sha256-");
+    expect(policy).not.toContain(TOKEN);
+  });
+
+  it("allows an inline script that itself contains the template", () => {
+    // React's serialised page repeats the layout's props, so the token is
+    // inside a script that is hashed. Every script must still match its hash
+    // in the page as written, or the browser refuses it and nothing hydrates.
+    const page = html.replace('"y"', `"csp ${TOKEN}"`);
+    const out = applyHashes(page);
+    const hashes = inlineScriptHashes(out);
+    expect(hashes).toHaveLength(2);
+    for (const hash of hashes) expect(enforced(out)).toContain(hash);
   });
 
   it("uses the same token as the policy", () => {
@@ -115,7 +129,7 @@ describe("inline script hashes", () => {
   });
 
   it("extracts the CSP meta template from a built page", () => {
-    expect(cspTemplate(html)).toBe(`a ${TOKEN}`);
+    expect(cspTemplate(html)).toBe(`a 'self' ${TOKEN}`);
     expect(cspTemplate("<head></head>")).toBeNull();
   });
 

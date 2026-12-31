@@ -1,5 +1,5 @@
-// Post-build step: fill the CSP meta tag of every exported page with the
-// sha256 of that page's inline scripts, and write an out/_headers file with
+// Post-build step: give every exported page an enforced CSP meta tag carrying
+// the sha256 of that page's inline scripts, and write an out/_headers file with
 // the union of those hashes plus static security headers for hosts that read
 // Netlify-style _headers files (Netlify, Cloudflare Pages).
 // Run by `npm run build` after `next build`.
@@ -30,19 +30,28 @@ export function inlineScriptHashes(html) {
   return [...hashes];
 }
 
-/** The page with the token replaced by its script hashes. */
+const TEMPLATE_TAG = /<meta name="csp-template" content="([^"]*)"\s*\/?>/i;
+
+/**
+ * The page with an enforced CSP meta tag inserted before its template tag.
+ * Nothing else changes: React's serialised page repeats the template inside an
+ * inline script, and editing that script would invalidate its own hash.
+ */
 export function applyHashes(html) {
-  return html.split(TOKEN).join(inlineScriptHashes(html).join(" "));
+  return html.replace(TEMPLATE_TAG, (tag, content) => {
+    const policy = content.split(TOKEN).join(inlineScriptHashes(html).join(" "));
+    return `<meta http-equiv="Content-Security-Policy" content="${policy}"/>${tag}`;
+  });
 }
 
-/** The CSP meta tag's policy template, or null when the page has no meta CSP. */
+/** The page's policy template as plain text, or null when it carries none. */
 export function cspTemplate(html) {
-  const metas = html.matchAll(/<meta[^>]*content="([^"]*)"[^>]*>/gi);
-  for (const m of metas) {
-    if (m[1] && m[1].includes(TOKEN)) return m[1];
-  }
-  const m = /<meta[^>]*http-equiv="Content-Security-Policy"[^>]*content="([^"]*)"/i.exec(html);
-  return m ? (m[1] ?? null) : null;
+  const content = TEMPLATE_TAG.exec(html)?.[1];
+  if (!content?.includes(TOKEN)) return null;
+  return content
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
 }
 
 /** A response-header policy from the meta template and a union of script hashes. */
@@ -77,14 +86,14 @@ function main() {
   for (const file of files) {
     const html = readFileSync(file, "utf8");
     const pageTemplate = cspTemplate(html);
-    if (!pageTemplate || !html.includes(TOKEN)) continue;
+    if (!pageTemplate) continue;
     template ??= pageTemplate;
     for (const hash of inlineScriptHashes(html)) hashes.add(hash);
     writeFileSync(file, applyHashes(html));
     pages += 1;
   }
   if (pages === 0 || template === null) {
-    throw new Error(`apply-csp: no page in ${out} carries the CSP meta tag`);
+    throw new Error(`apply-csp: no page in ${out} carries the CSP template tag`);
   }
   const policy = headerCsp(template, [...hashes]);
   writeFileSync(join(out, "_headers"), buildHeadersFile(policy));
