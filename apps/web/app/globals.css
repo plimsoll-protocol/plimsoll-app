@@ -811,6 +811,13 @@ main {
   max-width: 100%;
   transition: border-color 0.15s;
 }
+/* As tall as a loaded card, so the content below does not shift. */
+.asset-card-skeleton {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-height: 316px;
+}
 .asset-card-link {
   display: flex;
   flex-direction: column;

@@ -47,6 +47,9 @@ export function ChainFallbackNotice({ networkName }: { networkName?: string }) {
 /** Comparison plots coverage histories, which only an indexer keeps. */
 const canCompare = indexer !== null;
 
+/** One placeholder per card about to appear, so the page below does not move. */
+const SKELETON_CARDS = indexer === null ? config.chainAssets.length : 2;
+
 const TIER_FILTERS: { value: string | null; label: string }[] = [
   { value: null, label: "All" },
   {
@@ -290,24 +293,22 @@ function Dashboard() {
         </p>
       ) : null}
 
-      {assets !== null ? (
-        <div className="mt" style={{ maxWidth: 480 }}>
-          <label htmlFor="asset-search" className="sr-only">
-            Search assets
-          </label>
-          <input
-            id="asset-search"
-            type="search"
-            className="search-input"
-            placeholder="Search by code, issuer or organisation…"
-            value={query}
-            onChange={(e) => handleSearch(e.target.value)}
-            aria-label="Search assets by code, issuer or organisation"
-          />
-        </div>
-      ) : null}
+      <div className="mt" style={{ maxWidth: 480 }}>
+        <label htmlFor="asset-search" className="sr-only">
+          Search assets
+        </label>
+        <input
+          id="asset-search"
+          type="search"
+          className="search-input"
+          placeholder="Search by code, issuer or organisation…"
+          value={query}
+          onChange={(e) => handleSearch(e.target.value)}
+          aria-label="Search assets by code, issuer or organisation"
+        />
+      </div>
 
-      {source === "chain" ? <ChainFallbackNotice /> : null}
+      {source === "chain" || (assets === null && indexer === null) ? <ChainFallbackNotice /> : null}
 
       {canCompare ? (
         <section className="card compare-bar mt" aria-label="Compare assets">
@@ -386,8 +387,8 @@ function Dashboard() {
       ) : (
         <div className="grid mt" aria-busy={assets === null}>
           {assets === null && !error
-            ? [0, 1].map((i) => (
-                <div className="card" key={i} style={{ display: "grid", gap: 12 }}>
+            ? Array.from({ length: SKELETON_CARDS }, (_, i) => (
+                <div className="card asset-card-skeleton" key={i}>
                   <Skeleton height={26} width="40%" />
                   <Skeleton height={36} width="55%" />
                   <Skeleton height={14} />
