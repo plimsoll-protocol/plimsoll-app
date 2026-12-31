@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { config } from "@/lib/config";
 import {
   DOCS_URL,
-  NAV_ITEMS,
   SIDEBAR_COLLAPSED_KEY,
   isCurrentPath,
   loadSidebarCollapsed,
   saveSidebarCollapsed,
+  visibleNavItems,
   type NavIconName,
 } from "@/lib/nav";
 
@@ -203,7 +204,7 @@ export function Sidebar() {
       </div>
       <nav id="sidebar-nav" className="sidebar-nav" aria-label="Sidebar navigation">
         <ul className="sidebar-list">
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems(Boolean(config.indexerUrl)).map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}

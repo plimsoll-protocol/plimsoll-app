@@ -13,8 +13,6 @@ import {
   bpsToPercent,
   formatUnits,
   matchesHash,
-  parseBreakdown,
-  sha256Hex,
   shortAddress,
   subscribeCoverageEvents,
   tierLabel,
@@ -58,6 +56,7 @@ import { logger } from "@/lib/logger";
 import { reporterHref } from "@/lib/reporter-profile";
 import type { ReporterRole } from "@/lib/reporters";
 import { embedCode } from "@/lib/badge";
+import { archiveUrl, loadBreakdown, type LoadedBreakdown } from "@/lib/breakdown";
 import { RECONCILE_DOCS, reconcileSummary, reconcileTime } from "@/lib/reconcile";
 import { setLastAsset } from "@/lib/session";
 import {
@@ -1154,18 +1153,20 @@ function SupplySection({
   poster: string;
   posterName?: string;
 }) {
-  const [breakdown, setBreakdown] = useState<SupplyBreakdown | null>(null);
-  const [verified, setVerified] = useState<boolean | null>(null);
+  // undefined while loading, null when no source has it.
+  const [loaded, setLoaded] = useState<LoadedBreakdown | null | undefined>(undefined);
   useEffect(() => {
-    if (!indexer) return;
-    indexer
-      .breakdown(hash)
-      .then(async (bytes) => {
-        setBreakdown(parseBreakdown(bytes));
-        setVerified((await sha256Hex(bytes)) === hash);
-      })
-      .catch(() => setBreakdown(null));
+    let cancelled = false;
+    void loadBreakdown(hash).then((result) => {
+      if (!cancelled) setLoaded(result);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [hash]);
+  const breakdown = loaded?.breakdown;
+  const verified = loaded?.verified ?? null;
+  const archived = archiveUrl(hash);
 
   const rows: [string, keyof SupplyBreakdown][] = [
     ["Trustlines, authorised", "authorized"],
@@ -1209,9 +1210,9 @@ function SupplySection({
         </div>
       ) : (
         <p className="sub">
-          {config.indexerUrl
-            ? "Breakdown not available from the indexer."
-            : "The per-bucket breakdown is served by the indexer, which this deployment is not using."}
+          {loaded === undefined
+            ? "Loading the breakdown…"
+            : "No published breakdown was found for this hash, so the count cannot be checked here."}
         </p>
       )}
       {verified !== null ? (
@@ -1219,6 +1220,14 @@ function SupplySection({
           {verified
             ? "The breakdown hashes to the value recorded on-chain."
             : "The breakdown does NOT match the on-chain hash."}
+          {loaded?.source === "archive" && archived ? (
+            <>
+              {" "}
+              <a href={archived} target="_blank" rel={EXTERNAL_REL}>
+                Open the file
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
     </>

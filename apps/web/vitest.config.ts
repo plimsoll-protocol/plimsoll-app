@@ -12,5 +12,9 @@ export default defineConfig({
       "next/font/local": root("test/__mocks__/next-font-local.ts"),
     },
   },
-  test: { include: ["test/**/*.test.ts"] },
+  test: {
+    // The app is chain-only by default; the suite also covers the indexer paths.
+    env: { NEXT_PUBLIC_INDEXER_URL: "https://indexer.invalid" },
+    include: ["test/**/*.test.ts"],
+  },
 });
