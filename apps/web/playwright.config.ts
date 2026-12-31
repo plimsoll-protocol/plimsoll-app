@@ -16,11 +16,6 @@ export default defineConfig({
     colorScheme: "light",
     reducedMotion: "reduce",
     trace: "retain-on-failure",
-    // The exported pages carry a CSP whose script hashes are computed at build
-    // time. Next injects one inline script after load that those hashes cannot
-    // cover, which blocks hydration in this test browser. These tests check the
-    // rendered markup for accessibility, not the CSP, so bypass it here.
-    bypassCSP: true,
   },
   webServer: {
     command: `node e2e/static-server.mjs out ${PORT}`,

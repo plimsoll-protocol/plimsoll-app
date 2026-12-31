@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { SiteFrame } from "@/components/SiteFrame";
 import { config } from "@/lib/config";
-import { buildCsp } from "@/lib/csp";
+import { CSP_TEMPLATE_META, buildCsp } from "@/lib/csp";
 import { CHART_PALETTE_SCRIPT } from "@/lib/chart-palette";
 import { serializeJsonLd, siteJsonLd } from "@/lib/jsonld";
 import { MAINNET_HORIZON } from "@/lib/mainnet";
@@ -45,7 +45,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: CHART_PALETTE_SCRIPT }} />
-        {csp ? <meta httpEquiv="Content-Security-Policy" content={csp} /> : null}
+        {/* Inert: scripts/apply-csp.mjs reads it and inserts the enforced tag. */}
+        {csp ? <meta name={CSP_TEMPLATE_META} content={csp} /> : null}
       </head>
       <body>
         <SiteFrame>{children}</SiteFrame>
