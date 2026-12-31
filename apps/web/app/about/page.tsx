@@ -19,7 +19,7 @@ export default function AboutPage() {
 
       <figure className="about-figure">
         <AppImage
-          src="/walkthrough-dashboard.png"
+          src={`${config.basePath}/walkthrough-dashboard.png`}
           alt="Plimsoll dashboard showing asset cards with coverage ratios, status pills and tier badges"
           width={1280}
           height={1150}
