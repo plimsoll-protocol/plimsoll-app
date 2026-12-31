@@ -20,7 +20,7 @@ import {
   toggleSelection,
 } from "@/lib/compare";
 import { config } from "@/lib/config";
-import { loadAssets, loadAsset, loadCoverageSparkline, type AssetView } from "@/lib/data";
+import { indexer, loadAsset, loadAssets, loadCoverageSparkline, type AssetView } from "@/lib/data";
 import { useAutoRefresh, useRefreshIntervalSetting } from "@/lib/refresh-interval";
 import { clearLastAsset, getLastAsset, attemptRestore } from "@/lib/session";
 import { Tier, tierLabel } from "@plimsoll/sdk";
@@ -37,12 +37,18 @@ function matchesQuery(a: AssetView, q: string): boolean {
 export function ChainFallbackNotice({ networkName }: { networkName?: string }) {
   const net = networkName ?? config.networkName;
   return (
-    <div className="notice notice-warn mt" role="status" data-testid="chain-fallback-notice">
-      Reading directly from on-chain storage on {net}. This fallback list may not include every
-      listed asset (may be incomplete).
+    <div className="notice notice-info mt" role="status" data-testid="chain-fallback-notice">
+      Read live from the coverage ledger on {net}. The contract cannot enumerate its assets, so this
+      list may be incomplete; look up any other listed asset by its code and issuer above.
     </div>
   );
 }
+
+/** Comparison plots coverage histories, which only an indexer keeps. */
+const canCompare = indexer !== null;
+
+/** One placeholder per card about to appear, so the page below does not move. */
+const SKELETON_CARDS = indexer === null ? config.chainAssets.length : 2;
 
 const TIER_FILTERS: { value: string | null; label: string }[] = [
   { value: null, label: "All" },
@@ -261,9 +267,6 @@ function Dashboard() {
         </p>
       </section>
 
-      <CoverageLegend />
-      <TierLegend />
-
       <div className="spread mt">
         <h2 style={{ margin: 0 }}>Listed assets</h2>
         <div className="row" style={{ gap: 12, alignItems: "center" }}>
@@ -290,57 +293,57 @@ function Dashboard() {
         </p>
       ) : null}
 
-      {assets !== null ? (
-        <div className="mt" style={{ maxWidth: 480 }}>
-          <label htmlFor="asset-search" className="sr-only">
-            Search assets
-          </label>
-          <input
-            id="asset-search"
-            type="search"
-            className="search-input"
-            placeholder="Search by code, issuer or organisation…"
-            value={query}
-            onChange={(e) => handleSearch(e.target.value)}
-            aria-label="Search assets by code, issuer or organisation"
-          />
-        </div>
-      ) : null}
+      <div className="mt" style={{ maxWidth: 480 }}>
+        <label htmlFor="asset-search" className="sr-only">
+          Search assets
+        </label>
+        <input
+          id="asset-search"
+          type="search"
+          className="search-input"
+          placeholder="Search by code, issuer or organisation…"
+          value={query}
+          onChange={(e) => handleSearch(e.target.value)}
+          aria-label="Search assets by code, issuer or organisation"
+        />
+      </div>
 
-      {source === "chain" ? <ChainFallbackNotice /> : null}
+      {source === "chain" || (assets === null && indexer === null) ? <ChainFallbackNotice /> : null}
 
-      <section className="card compare-bar mt" aria-label="Compare assets">
-        <div>
-          <strong aria-live="polite">
-            {selected.length} of {MAX_COMPARE} selected
-          </strong>
-          <div className="sub">
-            Pick up to five assets to plot their coverage histories on one chart.
+      {canCompare ? (
+        <section className="card compare-bar mt" aria-label="Compare assets">
+          <div>
+            <strong aria-live="polite">
+              {selected.length} of {MAX_COMPARE} selected
+            </strong>
+            <div className="sub">
+              Pick up to five assets to plot their coverage histories on one chart.
+            </div>
           </div>
-        </div>
-        <div className="row">
-          {selected.length > 0 ? (
-            <Link className="button" href={comparisonHref(selected)}>
-              Compare selected
-            </Link>
-          ) : (
-            <button type="button" disabled aria-describedby="compare-bar-hint">
-              Compare selected
+          <div className="row">
+            {selected.length > 0 ? (
+              <Link className="button" href={comparisonHref(selected)}>
+                Compare selected
+              </Link>
+            ) : (
+              <button type="button" disabled aria-describedby="compare-bar-hint">
+                Compare selected
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => applySelection([])}
+              disabled={selected.length === 0}
+            >
+              Clear all
             </button>
-          )}
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => applySelection([])}
-            disabled={selected.length === 0}
-          >
-            Clear all
-          </button>
-        </div>
-        <span id="compare-bar-hint" className="sr-only">
-          Select at least one asset with the Compare checkboxes on the cards below.
-        </span>
-      </section>
+          </div>
+          <span id="compare-bar-hint" className="sr-only">
+            Select at least one asset with the Compare checkboxes on the cards below.
+          </span>
+        </section>
+      ) : null}
 
       <TierFilter tier={tier} setTier={setTier} />
 
@@ -367,11 +370,15 @@ function Dashboard() {
                   asset={a}
                   now={now}
                   sparkline={sparklines.get(a.sac)}
-                  selection={{
-                    checked: selected.includes(a.sac),
-                    disabled: full && !selected.includes(a.sac),
-                    onToggle: () => toggle(a.sac),
-                  }}
+                  selection={
+                    canCompare
+                      ? {
+                          checked: selected.includes(a.sac),
+                          disabled: full && !selected.includes(a.sac),
+                          onToggle: () => toggle(a.sac),
+                        }
+                      : undefined
+                  }
                 />
               );
             }}
@@ -380,8 +387,8 @@ function Dashboard() {
       ) : (
         <div className="grid mt" aria-busy={assets === null}>
           {assets === null && !error
-            ? [0, 1].map((i) => (
-                <div className="card" key={i} style={{ display: "grid", gap: 12 }}>
+            ? Array.from({ length: SKELETON_CARDS }, (_, i) => (
+                <div className="card asset-card-skeleton" key={i}>
                   <Skeleton height={26} width="40%" />
                   <Skeleton height={36} width="55%" />
                   <Skeleton height={14} />
@@ -394,11 +401,15 @@ function Dashboard() {
                   asset={a}
                   now={now}
                   sparkline={sparklines.get(a.sac)}
-                  selection={{
-                    checked: selected.includes(a.sac),
-                    disabled: full && !selected.includes(a.sac),
-                    onToggle: () => toggle(a.sac),
-                  }}
+                  selection={
+                    canCompare
+                      ? {
+                          checked: selected.includes(a.sac),
+                          disabled: full && !selected.includes(a.sac),
+                          onToggle: () => toggle(a.sac),
+                        }
+                      : undefined
+                  }
                 />
               ))}
         </div>
@@ -422,6 +433,10 @@ function Dashboard() {
           </p>
         )
       ) : null}
+
+      <h2>How to read the list</h2>
+      <CoverageLegend />
+      <TierLegend />
 
       <h2>How a reading is made</h2>
       <ol className="steps">

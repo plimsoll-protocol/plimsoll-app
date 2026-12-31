@@ -166,11 +166,11 @@ const STATUS_DOT_CLASS: Record<CoverageStatus, string> = {
   covered: "status-dot-ok",
   under: "status-dot-unreachable",
   stale: "status-dot-lagging",
-  unknown: "status-dot-ok",
+  unknown: "status-dot-none",
 };
 
 export function StatusDot({ status }: { status: CoverageStatus }) {
-  const dotClass = STATUS_DOT_CLASS[status] ?? "status-dot-ok";
+  const dotClass = STATUS_DOT_CLASS[status] ?? "status-dot-none";
   return <span className={`status-dot ${dotClass}`} aria-hidden="true" />;
 }
 

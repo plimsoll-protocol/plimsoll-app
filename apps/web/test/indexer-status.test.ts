@@ -160,10 +160,8 @@ describe("Dashboard chain fallback notice", () => {
       createElement(ChainFallbackNotice, { networkName: "testnet" }),
     );
 
-    expect(html).toContain("notice-warn");
-    expect(html).toContain("Reading directly from on-chain storage on testnet");
-    expect(html).toContain(
-      "This fallback list may not include every listed asset (may be incomplete)",
-    );
+    expect(html).toContain("notice-info");
+    expect(html).toContain("Read live from the coverage ledger on testnet");
+    expect(html).toContain("list may be incomplete");
   });
 });
