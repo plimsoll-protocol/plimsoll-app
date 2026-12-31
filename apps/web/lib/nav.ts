@@ -18,17 +18,19 @@ export interface NavItem {
   href: string;
   label: string;
   icon: NavIconName;
+  /** The page has nothing to show without an indexer: the chain keeps no lists or history. */
+  needsIndexer?: boolean;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Assets", icon: "assets" },
-  { href: "/reporters/", label: "Reporters", icon: "reporters" },
+  { href: "/reporters/", label: "Reporters", icon: "reporters", needsIndexer: true },
   { href: "/reporters/register/", label: "Register reporter", icon: "register" },
   { href: "/mainnet/", label: "Mainnet watch", icon: "mainnet" },
-  { href: "/analytics/", label: "Analytics", icon: "analytics" },
-  { href: "/group/", label: "Groups", icon: "group" },
-  { href: "/governance/", label: "Governance", icon: "governance" },
-  { href: "/timeline/", label: "Timeline", icon: "timeline" },
+  { href: "/analytics/", label: "Analytics", icon: "analytics", needsIndexer: true },
+  { href: "/group/", label: "Groups", icon: "group", needsIndexer: true },
+  { href: "/governance/", label: "Governance", icon: "governance", needsIndexer: true },
+  { href: "/timeline/", label: "Timeline", icon: "timeline", needsIndexer: true },
   { href: "/report/", label: "Post a report", icon: "report" },
   { href: "/list/", label: "List an asset", icon: "list" },
   { href: "/stake/", label: "Reporter stake", icon: "stake" },
@@ -36,6 +38,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/about/", label: "How it works", icon: "about" },
   { href: "/settings/", label: "Alert settings", icon: "settings" },
 ];
+
+/** The nav entries worth offering: indexer-only pages are left out when there is no indexer. */
+export function visibleNavItems(hasIndexer: boolean): readonly NavItem[] {
+  return hasIndexer ? NAV_ITEMS : NAV_ITEMS.filter((item) => !item.needsIndexer);
+}
 
 export const DOCS_URL = "https://plimsoll-protocol.gitbook.io/plimsoll-protocol-docs/";
 

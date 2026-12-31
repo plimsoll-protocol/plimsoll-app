@@ -75,8 +75,12 @@ jobs:
       - run: npm ci
       - name: Build SDK
         run: npm run build -w @plimsoll/sdk
+      # The tests answer indexer requests themselves, so the host never has to
+      # exist; naming one builds the pages that need an indexer.
       - name: Build web
         run: npm run build -w @plimsoll/web
+        env:
+          NEXT_PUBLIC_INDEXER_URL: https://indexer.invalid
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
       # Builds the SDK and the static export itself, then runs axe-core against

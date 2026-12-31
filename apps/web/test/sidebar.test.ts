@@ -4,13 +4,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Sidebar } from "../components/Sidebar";
+import { config } from "../lib/config";
 import {
   DOCS_URL,
-  NAV_ITEMS,
   SIDEBAR_COLLAPSED_KEY,
   isCurrentPath,
   loadSidebarCollapsed,
   saveSidebarCollapsed,
+  visibleNavItems,
   type StorageLike,
 } from "../lib/nav";
 
@@ -79,9 +80,9 @@ describe("Sidebar", () => {
   });
 
   it("lists every primary route and the docs link", () => {
-    for (const item of NAV_ITEMS) {
+    for (const item of visibleNavItems(Boolean(config.indexerUrl))) {
       // next/link normalises the href it renders, so the trailing slash that
-      // NAV_ITEMS carries for `trailingSlash: true` is not in the markup.
+      // the nav entries carry for `trailingSlash: true` is not in the markup.
       const rendered = item.href === "/" ? "/" : item.href.replace(/\/$/, "");
       expect(html).toContain(`href="${rendered}"`);
       expect(html).toContain(`<span class="sidebar-label">${item.label}</span>`);

@@ -92,8 +92,9 @@ stellar contract invoke --network testnet --send=no \
 {"bps":10200,"report_as_of":1791331200,"reserves":"10200000000000","supply":"10000000000000","supply_ledger":5059029,"supply_timestamp":1791318737,"tier":2}
 ```
 
-And the indexer's live API:
-[plimsoll-indexer.onrender.com/v1/assets](https://plimsoll-indexer.onrender.com/v1/assets).
+The breakdown behind each supply snapshot is published in the indexer
+repository's [`breakdowns` branch](https://github.com/plimsoll-protocol/plimsoll-indexer/tree/breakdowns),
+named by the `breakdown_hash` recorded on-chain.
 
 ## Key transactions
 

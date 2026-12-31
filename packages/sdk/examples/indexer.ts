@@ -1,6 +1,6 @@
 import { IndexerClient, Tier, bpsToPercent, formatUnits } from "@plimsoll/sdk";
 
-const indexer = new IndexerClient("https://plimsoll-indexer.onrender.com");
+const indexer = new IndexerClient("http://localhost:8080");
 
 // Every listed asset, with coverage judged against issuer-signed reports or stronger.
 for (const asset of await indexer.listAssets(Tier.IssuerSigned)) {

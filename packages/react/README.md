@@ -20,7 +20,7 @@ React 18 or later and `@plimsoll/sdk` are peer dependencies.
 import { useCoverageStatus, useReports, useReporter } from "@plimsoll/react";
 import { IndexerClient, PlimsollContracts, TESTNET } from "@plimsoll/sdk";
 
-const indexer = new IndexerClient("https://plimsoll-indexer.onrender.com");
+const indexer = new IndexerClient("http://localhost:8080");
 const contracts = new PlimsollContracts(TESTNET);
 
 export function AssetPanel({ sac, reporterAddress }: {

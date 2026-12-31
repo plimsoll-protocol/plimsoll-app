@@ -7,7 +7,7 @@ import {
 } from "@plimsoll/sdk";
 
 const plimsoll = new PlimsollContracts(TESTNET);
-const indexer = new IndexerClient("https://plimsoll-indexer.onrender.com");
+const indexer = new IndexerClient("http://localhost:8080");
 const sac = TESTNET.assets.PUSD!.sac;
 
 // The supply poster records the total and a sha256 of its per-bucket breakdown.

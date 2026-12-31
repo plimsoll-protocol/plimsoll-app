@@ -8,7 +8,7 @@ import { assetFromSearch } from "@/lib/asset-query";
 import { config, explorer } from "@/lib/config";
 import { loadIndexerStatus, type IndexerStatus } from "@/lib/data";
 import { handleGlobalShortcut } from "@/lib/keyboard-shortcuts";
-import { DOCS_URL, NAV_ITEMS, isCurrentPath } from "@/lib/nav";
+import { DOCS_URL, isCurrentPath, visibleNavItems } from "@/lib/nav";
 import { RPC_POLL_MS, loadRpcStatus, rpcStatusLabel, type RpcStatus } from "@/lib/rpc-status";
 import { useHeaderSummary } from "./HeaderSummary";
 import { SearchPalette } from "./SearchPalette";
@@ -188,7 +188,7 @@ export function Header() {
           data-open={open ? "true" : "false"}
           aria-label="Main"
         >
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems(Boolean(config.indexerUrl)).map((item) => (
             <Link
               key={item.href}
               href={item.href}

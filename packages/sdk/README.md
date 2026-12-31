@@ -180,7 +180,7 @@ request, which is cheaper than a contract read per asset.
 ```ts
 import { IndexerClient, Tier, bpsToPercent, formatUnits } from "@plimsoll/sdk";
 
-const indexer = new IndexerClient("https://plimsoll-indexer.onrender.com");
+const indexer = new IndexerClient("http://localhost:8080");
 
 // Every listed asset, with coverage judged against issuer-signed reports or stronger.
 for (const asset of await indexer.listAssets(Tier.IssuerSigned)) {
@@ -243,7 +243,7 @@ import {
 } from "@plimsoll/sdk";
 
 const plimsoll = new PlimsollContracts(TESTNET);
-const indexer = new IndexerClient("https://plimsoll-indexer.onrender.com");
+const indexer = new IndexerClient("http://localhost:8080");
 const sac = TESTNET.assets.PUSD!.sac;
 
 // The supply poster records the total and a sha256 of its per-bucket breakdown.

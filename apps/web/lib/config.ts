@@ -12,6 +12,8 @@ export interface AppConfig {
   networkName: string;
   /** Plimsoll indexer base URL. Empty means read everything from the chain. */
   indexerUrl: string;
+  /** Base URL of the published supply breakdowns, one `<hash>.json` per snapshot. */
+  breakdownArchiveUrl: string;
   /** SAC addresses shown when reading straight from the chain. */
   chainAssets: string[];
   /** Stellar Expert base for the active network, or NEXT_PUBLIC_EXPLORER_URL when set. */
@@ -63,8 +65,14 @@ export const config: AppConfig = {
     ),
   },
   networkName: env(process.env.NEXT_PUBLIC_NETWORK_NAME, "testnet"),
+  // Chain only unless an indexer is named: there is no hosted one, and every
+  // figure on the dashboard and asset pages can be read from the contracts.
   indexerUrl: ((url) => (url === "none" ? "" : url))(
-    env(process.env.NEXT_PUBLIC_INDEXER_URL, "https://plimsoll-indexer.onrender.com"),
+    env(process.env.NEXT_PUBLIC_INDEXER_URL, "none"),
+  ),
+  breakdownArchiveUrl: env(
+    process.env.NEXT_PUBLIC_BREAKDOWN_ARCHIVE_URL,
+    "https://raw.githubusercontent.com/plimsoll-protocol/plimsoll-indexer/breakdowns",
   ),
   chainAssets: env(
     process.env.NEXT_PUBLIC_CHAIN_ASSETS,
